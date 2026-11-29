@@ -1,0 +1,48 @@
+params:
+  - name: BLOCKLIST_URL
+    default: https://github.com/Naunter/BT_BlockLists/raw/master/bt_blocklists.gz
+  - name: BLOCKLIST_MIN_RULES
+    default: 400000
+  - name: BLOCKLIST_EXCLUDE_CATEGORIES
+    default: Bogon
+  - name: OWNER_UID
+    default: 960
+  - name: OWNER_GID
+    default: 960
+
+schedule: "15 7 * * *"
+steps:
+  - id: excluded_file_names
+    action: docker.run
+    with:
+      image: docker:cli
+      pull: missing
+      auto_remove: true
+      volumes:
+        - /var/run/docker.sock:/var/run/docker.sock
+        - /mnt/fastpool/system/processes/dagu/scripts/qbittorrent-excluded-file-names.sh:/qbittorrent-excluded-file-names.sh:ro
+        - /mnt/fastpool/system/processes/dagu/scripts/qbittorrent-excluded-file-names.txt:/qbittorrent-excluded-file-names.txt:ro
+      command: sh /qbittorrent-excluded-file-names.sh
+
+  - id: ip_filter
+    depends: excluded_file_names
+    action: docker.run
+    retry_policy:
+      limit: 3
+      interval_sec: 300
+    with:
+      image: docker:cli
+      pull: missing
+      auto_remove: true
+      volumes:
+        - /var/run/docker.sock:/var/run/docker.sock
+        - /mnt/fastpool/system/processes/dagu/scripts/qbittorrent-ip-filter.sh:/qbittorrent-ip-filter.sh:ro
+        - /mnt/fastpool/system/downloads/qbittorrent:/qbt
+      container:
+        env:
+          - BLOCKLIST_URL=${params.BLOCKLIST_URL}
+          - BLOCKLIST_MIN_RULES=${params.BLOCKLIST_MIN_RULES}
+          - BLOCKLIST_EXCLUDE_CATEGORIES=${params.BLOCKLIST_EXCLUDE_CATEGORIES}
+          - OWNER_UID=${params.OWNER_UID}
+          - OWNER_GID=${params.OWNER_GID}
+      command: sh /qbittorrent-ip-filter.sh

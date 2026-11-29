@@ -52,7 +52,7 @@ var plugin = function (args) {
     args.inputs = lib.loadDefaultValues(args.inputs, details);
     (0, flowUtils_1.checkFfmpegCommandInit)(args);
 
-    var vStream = args.inputFileObj.ffProbeData.streams.find(function (s) { return s.codec_type === 'video'; });
+    var vStream = sharedConstants.mainVideoStream(args.inputFileObj.ffProbeData.streams);
     var width = Number(vStream.width) || 0;
     var height = Number(vStream.height) || 0;
     var fps = sharedConstants.encodedFps(vStream);

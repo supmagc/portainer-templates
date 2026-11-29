@@ -16,7 +16,9 @@ data directories.
 
 Migrated so far: `mariadb-backup` (was `DB_DUMP_CRON` baked into the
 `databack/mysql-backup` container's own env) and `bitmagnet-cleanup` (was an untracked
-`while true; do psql …; sleep 86400; done` container). Both DAGs bind-mount a
+`while true; do psql …; sleep 86400; done` container). `sabnzbd-backup-cleanup`
+(2026-11-29) replaced the `sabnzbd-backup-cleaner` sidecar in the `downloads` stack, which was
+the same `find … -mtime +7 -delete; sleep 86400` loop and needs no secret. The first two DAGs bind-mount a
 plaintext-single-line secret file directly into the one-shot container rather than using
 Docker Compose's `secrets:` mechanism (Dagu isn't Swarm, so that doesn't apply to
 DAG-spawned containers) — `mariadb-backup` reuses the existing
@@ -415,9 +417,9 @@ collides with another candidate. Runs weekly
 (Sundays 06:00), after the nightly theme-song/backdrop jobs, since it's a full-library scan
 rather than an incremental one.
 
-### qbittorrent-blocklist
+### qbittorrent-filters
 
-Daily (07:15) refresh of qBittorrent's IP filter from
+Daily (07:15) job with two steps. `ip_filter` refreshes qBittorrent's IP filter from
 [Naunter/BT_BlockLists](https://github.com/Naunter/BT_BlockLists) (~688k ranges, the
 repo's GitHub workflow rebuilds it daily, though the author no longer maintains the
 project itself). Verified against qBittorrent's source (`filterparserthread.cpp`,
@@ -432,7 +434,7 @@ project itself). Verified against qBittorrent's source (`filterparserthread.cpp`
   (`setIPFilterFile` is a no-op when the path is unchanged). Toggling
   `ip_filter_enabled` off→on does, so the script does that via the WebUI API.
 
-The list's **`Bogon` category is excluded** (`EXCLUDE_CATEGORIES` param, a `|`-separated
+The list's **`Bogon` category is excluded** (`BLOCKLIST_EXCLUDE_CATEGORIES` param, a `|`-separated
 regex alternation of category names). It is a stale "fullbogon" snapshot: 2,695 ranges
 covering 15% of IPv4, including address space that has since been allocated and is in
 normal use. Examples are Cloudflare `104.16/12` (WARP users), AFRINIC `102/8`, APNIC
@@ -441,8 +443,8 @@ the remaining coverage (the whole list spans ~49% of IPv4) is reserved, multicas
 private space (e.g. the unnamed `lujdnbasfaaixitgmxpp` and `IANA Reserved` categories),
 which is unroutable anyway and harmless to block.
 
-The script (`dagu/scripts/qbittorrent-blocklist.sh`, run in `docker:cli`) downloads the
-`.gz`, drops the excluded categories, refuses a list with fewer than `MIN_RULES` (400000)
+The script (`dagu/scripts/qbittorrent-ip-filter.sh`, run in `docker:cli`) downloads the
+`.gz`, drops the excluded categories, refuses a list with fewer than `BLOCKLIST_MIN_RULES` (400000)
 lines, swaps it in atomically
 (owned by `nas_downloads` 960), then reloads through `docker exec qbittorrent curl
 localhost:8282/...`. That needs no WebUI credentials only because qBittorrent's
@@ -450,3 +452,15 @@ localhost:8282/...`. That needs no WebUI credentials only because qBittorrent's
 also writes `ip_filter_path`, so a broken path in the config heals on the next run. The
 job only succeeds once qBittorrent's own log reports the rule count, so a reload that
 silently loaded 0 rules shows up as a failed run (and so in the Dagu failure alert).
+
+The first step, `excluded_file_names` (added 2026-11-28), runs `qbittorrent-excluded-file-names.sh`. It
+pushes the repo-curated `qbittorrent-excluded-file-names.txt` (one wildcard pattern per line,
+`#` comments allowed) into qBittorrent's *Excluded file names* option, through the same
+localhost API. The WebUI keys come from qBittorrent's `appcontroller.cpp`:
+`excluded_file_names_enabled` (bool) and `excluded_file_names` (one string, `\n`-separated,
+not an array). The step reads the preferences back and fails unless the list is identical.
+An empty list file is refused rather than clearing the option. The setters don't re-apply
+the filter to torrents already in the client. It appears to run only when a torrent is
+added, but that call site isn't confirmed in the source. What the
+list is for and why it is this short is in
+[multimedia.md](multimedia.md#qbittorrent-housekeeping-excluded-file-names--tracker-list).

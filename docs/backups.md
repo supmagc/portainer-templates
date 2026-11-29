@@ -358,7 +358,7 @@ Cross-cutting layers the rows below refer to:
 
 | Item | What to protect | Priority | How | Status |
 |---|---|---|---|---|
-| SABnzbd | `/config` (servers, categories) | High | Native backup → `rightpool/backup/automated/sabnzbd`, pruned by `sabnzbd-backup-cleaner` (7 days) | **Done** |
+| SABnzbd | `/config` (servers, categories) | High | Native backup → `rightpool/backup/automated/sabnzbd`, pruned by the `sabnzbd-backup-cleanup` Dagu DAG (7 days) | **Done** |
 | Prowlarr | Indexers, app links | High | Native backup → `rightpool/backup/automated/prowlarr` | **Partial** (schedule unverified) |
 | qBittorrent | `/config` | Low | Copy `/config` | **Gap** (low) |
 | BitMagnet | Postgres DB `bitmagnet` (DHT index) | Low | Rebuildable; intentionally not dumped | **N/A** |
@@ -410,7 +410,7 @@ the *unverified* entries before relying on them.
 |---|---|---|
 | Sonarr, Radarr, Lidarr, Whisparr, Prowlarr | Scheduled zip of config DB and settings (System → Backup) | Default folder is under `/config`; the `/backup` mount only helps if the backup folder is pointed there (done for Sonarr/Radarr/Lidarr) |
 | Bazarr | Scheduled backup of config and DB | Pointed at `/backup` (confirmed) |
-| SABnzbd | Config backup via UI/API | Believed on-demand, not scheduled (unverified) — something must trigger it or `sabnzbd-backup-cleaner` has nothing to prune |
+| SABnzbd | Config backup via UI/API | Believed on-demand, not scheduled (unverified) — something must trigger it or the `sabnzbd-backup-cleanup` DAG has nothing to prune |
 | Jellyfin (12, running) | Dashboard → Backups / `POST /Backup/Create`: DB + config always, optionally metadata/subtitles/trickplay | No scheduled task and no pruning in the server (checked in `release-12.z` source); Dagu `jellyfin-backup` adds both (the `Filtik/Jellyfin-AutoBackup` plugin was rejected: one release, unmaintained, fails silently). Mount targets its backup dir |
 | Navidrome | Scheduled DB backup (`ND_BACKUP_PATH`, `ND_BACKUP_SCHEDULE`, `ND_BACKUP_COUNT`) | Wired up 2026-10-31 (every 5 days, 6 kept) |
 | Stash | Settings → Tasks → Backup / GraphQL `backupDatabase` (DB, optionally blobs) | No scheduler and no pruning in core (checked in `develop` source); Dagu `stash-backup` adds both |

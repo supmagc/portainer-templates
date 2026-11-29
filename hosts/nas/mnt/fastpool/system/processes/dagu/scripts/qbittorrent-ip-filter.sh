@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-: "${BLOCKLIST_URL:?}" "${MIN_RULES:?}" "${OWNER_UID:?}" "${OWNER_GID:?}"
+: "${BLOCKLIST_URL:?}" "${BLOCKLIST_MIN_RULES:?}" "${OWNER_UID:?}" "${OWNER_GID:?}"
 CONTAINER=${QBT_CONTAINER:-qbittorrent}
 API=http://localhost:${QBT_WEBUI_PORT:-8282}/api/v2
 DIR=/qbt/blocklist
@@ -15,10 +15,10 @@ trap 'rm -f "$tmp" "$tmp.gz" "$tmp.raw"' EXIT
 
 wget -q -T 120 -O "$tmp.gz" "$BLOCKLIST_URL"
 gunzip -c "$tmp.gz" > "$tmp.raw"
-grep -v -E "^(${EXCLUDE_CATEGORIES:-Bogon}):" "$tmp.raw" > "$tmp" || true
+grep -v -E "^(${BLOCKLIST_EXCLUDE_CATEGORIES:-Bogon}):" "$tmp.raw" > "$tmp" || true
 rules=$(grep -c -E '^[^#].*:.+-.+' "$tmp" || true)
-if [ "$rules" -lt "$MIN_RULES" ]; then
-  echo "downloaded list has only $rules rules (< MIN_RULES=$MIN_RULES); keeping the current one" >&2
+if [ "$rules" -lt "$BLOCKLIST_MIN_RULES" ]; then
+  echo "downloaded list has only $rules rules (< BLOCKLIST_MIN_RULES=$BLOCKLIST_MIN_RULES); keeping the current one" >&2
   exit 1
 fi
 chown "$OWNER_UID:$OWNER_GID" "$tmp"
@@ -45,8 +45,8 @@ while [ "$i" -lt 36 ]; do
   applied=$(echo "$log" | grep -o 'IP filter file. Number of rules applied: [0-9]*' | tail -n 1 | grep -o '[0-9]*$' || true)
   if [ -n "$applied" ]; then
     echo "qBittorrent applied $applied rules"
-    if [ "$applied" -lt "$MIN_RULES" ]; then
-      echo "applied rule count below MIN_RULES=$MIN_RULES" >&2
+    if [ "$applied" -lt "$BLOCKLIST_MIN_RULES" ]; then
+      echo "applied rule count below BLOCKLIST_MIN_RULES=$BLOCKLIST_MIN_RULES" >&2
       exit 1
     fi
     exit 0

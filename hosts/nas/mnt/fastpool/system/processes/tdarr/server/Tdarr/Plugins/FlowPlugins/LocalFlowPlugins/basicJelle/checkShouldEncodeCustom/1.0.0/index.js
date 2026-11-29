@@ -53,7 +53,7 @@ var plugin = function (args) {
     var lib = require('../../../../../methods/lib')();
     args.inputs = lib.loadDefaultValues(args.inputs, details);
 
-    var vStream = args.inputFileObj.ffProbeData.streams.find(function (s) { return s.codec_type === 'video'; });
+    var vStream = sharedConstants.mainVideoStream(args.inputFileObj.ffProbeData.streams);
     var height = Number(vStream.height) || 0;
     var codecName = String(vStream.codec_name || '').toLowerCase();
     var bucket = BUCKETS.find(function (b) { return height <= b.maxHeight; });

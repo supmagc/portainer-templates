@@ -9,6 +9,10 @@ var flowUtils_1 = require("../../../../FlowHelpers/1.0.0/interfaces/flowUtils");
 // enabledDevices), sets -c:v accordingly and routes:
 //   output 1 -> hevc_nvenc available -> wire to "Set Encoding (GPU, Custom)"
 //   output 2 -> CPU fallback (libx265) -> wire to "Set Encoding (CPU, Custom)"
+// Embedded cover art is dropped: the global -c:v overrides its per-stream copy and mp4
+// can't hold an HEVC-encoded attached pic (ffmpeg "Could not find tag for codec hevc").
+
+var sharedConstants = require('../../../basicJelle/sharedEncodingConstants');
 
 var details = function () { return ({
     name: 'Set Video Encoder (Custom)',
@@ -52,6 +56,13 @@ var plugin = async function (args) {
     args.jobLog("Node has hevc_nvenc: " + hasNvenc + ", using " + encoder);
 
     args.variables.ffmpegCommand.overallOuputArguments.push('-c:v', encoder);
+
+    args.variables.ffmpegCommand.streams.forEach(function (stream) {
+        if (sharedConstants.isAttachedPic(stream)) {
+            stream.removed = true;
+            args.jobLog('Dropping embedded cover art stream ' + stream.index + ' (' + stream.codec_name + ')');
+        }
+    });
 
     return {
         outputFileObj: args.inputFileObj,

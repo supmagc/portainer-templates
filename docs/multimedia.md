@@ -11,7 +11,7 @@ The media-library stacks and how their apps interlock. Related docs:
 | Stack | Services |
 |---|---|
 | `multimedia` | Emby, Jellyfin, Meilisearch, Streamystats (+ jobs), Sonarr, Radarr, Lidarr, Bazarr, Organizr, Seerr, Navidrome |
-| `downloads` | SABnzbd (+ cleanup sidecar), qBittorrent, Cleanuparr, Prowlarr, Spotweb, BitMagnet |
+| `downloads` | SABnzbd, qBittorrent, Cleanuparr, Prowlarr, Spotweb, BitMagnet |
 | `extras` | stash, namer, whisparr |
 
 tdarr runs in the `utilities` stack, not `multimedia`.
@@ -32,8 +32,8 @@ again; that needs a container restart.
 
 The router has one `wan` DNAT forward for qBittorrent, **6881 tcp+udp** → `192.168.1.110`
 (renamed from the misleading "qBittorrent Tracking"). An older 54907 forward was stale and
-removed. The IP filter is refreshed daily by the `qbittorrent-blocklist` Dagu job; see
-[dagu.md](dagu.md#qbittorrent-blocklist).
+removed. The IP filter is refreshed daily by the `qbittorrent-filters` Dagu job; see
+[dagu.md](dagu.md#qbittorrent-filters).
 
 ## Cleanuparr (stalled-download cleanup)
 
@@ -58,6 +58,30 @@ redo these steps by hand after a config loss.
 Scope: the Queue Cleaner only acts on downloads in an *arr queue. Torrents grabbed by hand
 through Prowlarr (category `prowlarr`) are deliberately left alone; they're managed
 manually.
+
+## qBittorrent housekeeping: excluded file names + tracker list
+
+**Malware / junk files:** qBittorrent's own *Excluded file names* option (Options →
+Downloads). Matching files get priority *Do not download*. Matching is wildcard and
+case-insensitive, and also applies to **every parent folder name**, so a folder that
+matches excludes the whole torrent. That's why `*.js` and `*.com` aren't on the list
+(think `Node.js course/` or `site.com/`). The list is curated in the repo at
+`dagu/scripts/qbittorrent-excluded-file-names.txt` (executables, scripts and shortcuts only) and
+pushed by the `qbittorrent-filters` DAG; see [dagu.md](dagu.md#qbittorrent-filters).
+It applies to every torrent, manual grabs included. To get an excluded file anyway, set
+its priority back in the torrent's *Content* tab. Cleanuparr's published lists weren't
+used: both block `.jpg`/`.nfo`/`.zip`/`.rar`/`.iso`, and the full list also blocks
+`.mp3`/`.flac` (Lidarr) and `.srt`.
+
+**Public tracker list:** set by hand in Options → BitTorrent → *Automatically append
+trackers from URL to new downloads*, pointing at
+`https://raw.githubusercontent.com/ngosang/trackerslist/master/trackers_best.txt`. It is
+meant to help magnets that are stuck fetching metadata. It needs qBittorrent ≥ 5.1 (WebUI
+keys `add_trackers_from_url_enabled` / `add_trackers_url`). qBittorrent refetches the URL
+itself every 24 h (`sessionimpl.cpp`), so no Dagu job is needed. The list is only added
+when a torrent is added, and is skipped for a private `.torrent` file. Magnets are added
+before their metadata (and so their private flag) is known, so they get it too. Torrents
+already in the client keep their trackers.
 
 ## Seerr and the Jellyfin plugins
 

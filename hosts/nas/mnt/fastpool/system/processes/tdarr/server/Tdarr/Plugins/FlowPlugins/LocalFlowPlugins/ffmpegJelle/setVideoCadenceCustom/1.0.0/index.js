@@ -110,13 +110,13 @@ var plugin = function (args) {
     args.inputs = lib.loadDefaultValues(args.inputs, details);
     (0, flowUtils_1.checkFfmpegCommandInit)(args);
 
-    var probeStream = args.inputFileObj.ffProbeData.streams.find(function (s) { return s.codec_type === 'video'; });
+    var probeStream = C.mainVideoStream(args.inputFileObj.ffProbeData.streams);
     var rate = C.sourceRate(probeStream);
     var codecName = String(probeStream.codec_name || '').toLowerCase();
     var shouldProbe = (rate && rate.value > C.PROBE_FPS_THRESHOLD) || C.PROBE_CODECS.indexOf(codecName) !== -1;
     var cadence = shouldProbe ? probeCadence(args) : 'none';
 
-    var vStream = args.variables.ffmpegCommand.streams.find(function (s) { return s.codec_type === 'video'; });
+    var vStream = C.mainVideoStream(args.variables.ffmpegCommand.streams);
     if (cadence === 'telecine') {
         mergeVideoFilter(vStream, 'fieldmatch,decimate');
         if (rate) {

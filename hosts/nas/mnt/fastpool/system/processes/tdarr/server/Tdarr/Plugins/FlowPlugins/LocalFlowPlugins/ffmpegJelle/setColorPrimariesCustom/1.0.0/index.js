@@ -41,7 +41,7 @@ var plugin = function (args) {
     args.inputs = lib.loadDefaultValues(args.inputs, details);
     (0, flowUtils_1.checkFfmpegCommandInit)(args);
 
-    var vStream = args.inputFileObj.ffProbeData.streams.find(function (s) { return s.codec_type === 'video'; });
+    var vStream = require('../../../basicJelle/sharedEncodingConstants').mainVideoStream(args.inputFileObj.ffProbeData.streams);
 
     // ffprobe's tag names aren't all valid ffmpeg option values (verify via `ffmpeg -h full`)
     var trcOptionName = { bt470m: 'gamma22', bt470bg: 'gamma28' };

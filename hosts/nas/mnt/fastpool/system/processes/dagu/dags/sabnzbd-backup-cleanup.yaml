@@ -1,0 +1,12 @@
+schedule: "50 3 * * *"
+steps:
+  - id: prune
+    action: docker.run
+    with:
+      image: alpine:3.22
+      pull: missing
+      auto_remove: true
+      volumes:
+        # same dir as sabnzbd's /backup mount
+        - /mnt/rightpool/backup/automated/sabnzbd:/backup
+      command: find /backup -type f -name 'sabnzbd_backup*' -mtime +7 -print -delete

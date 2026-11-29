@@ -117,6 +117,17 @@ function encodedFps(vStream) {
     return rate ? capRate(rate).value : 24;
 }
 
+// ---- Stream helpers ------------------------------------------------------------------------
+
+// Embedded cover art (mjpeg/png) is a "video" stream too - never treat it as the video.
+function isAttachedPic(stream) {
+    return stream.codec_type === 'video' && Number((stream.disposition || {}).attached_pic) === 1;
+}
+
+function mainVideoStream(streams) {
+    return streams.find(function (s) { return s.codec_type === 'video' && !isAttachedPic(s); });
+}
+
 module.exports = {
     RESOLUTION_CAP: RESOLUTION_CAP,
     BUCKETS: BUCKETS,
@@ -140,4 +151,6 @@ module.exports = {
     sourceRate: sourceRate,
     capRate: capRate,
     encodedFps: encodedFps,
+    isAttachedPic: isAttachedPic,
+    mainVideoStream: mainVideoStream,
 };
