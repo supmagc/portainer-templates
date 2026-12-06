@@ -176,7 +176,29 @@ Notes:
 - **GPU memory is whole-GPU.** The P400 is shared with Tdarr, Jellyfin and Stash.
 - **Latency includes cold starts.** p95 embedding latency covers requests that waited for
   the model to load (several seconds).
-- **Spend isn't here.** Per-model spend lives only in the Requesty dashboard.
+- **Spend isn't here.** Per-model spend lives only in the Requesty dashboard. Per reply,
+  see the cost filter below.
+
+## Cost per reply (OWUI filter)
+
+`household/openwebui/functions/cost_status.py` is a global OWUI Filter that
+adds a status line like `1,234 in · 567 out · $0.0012` to every reply.
+
+- **No price table, no Requesty API call.** Requesty puts the request's USD cost in the
+  standard `usage` object (`usage.cost`) of every completion. On a stream it only does
+  that when the request has `stream_options.include_usage`, which the filter's `inlet`
+  adds.
+- **Not counted:** title/tag/follow-up calls on the task model (OWUI runs no filters on
+  background tasks) and mem0's `add_memory` calls, which go out on the Mem0 key.
+- **Unverified until the first test:**
+  - whether OWUI keeps the `cost` key when it stores `usage` on the message;
+  - whether a reply with tool calls (memory, web search) reports the cost of all its
+    completion rounds or only the last one. Compare a few replies with the Requesty
+    dashboard's request log.
+- `usage.cost` is the number the Requesty dashboard sums. The docs don't say whether it
+  includes Requesty's 5% fee.
+- OWUI doesn't read functions from disk. The file in the repo is the source; it lives in
+  the database once pasted in.
 
 ## Models (Requesty)
 
@@ -297,6 +319,11 @@ sign-ups land as `pending`):
 7. Turn off sign-up once the family accounts exist. `DEFAULT_USER_ROLE=pending` covers
    the gap until then.
 8. Requesty: set a monthly spending limit on the OpenWebUI key.
+   Cost filter: Admin Panel → **Functions** (a tab at the top next to Settings, not in
+   the Settings sidebar; or open `/admin/functions` directly) → **+** → paste
+   `cost_status.py` → Save. Then in ⋮ turn
+   on **Global**, and make sure the function is **Active**. For the first test turn on the
+   `debug` Valve and check the `cost_status usage:` log line for a `cost` key.
 9. Canary test: in a chat, say "remember …". Then search for it from Claude Code, which
    confirms the shared identity. Test at least Default, Quick and Thinker, since
    tool-calling quality varies by model.
