@@ -5,6 +5,10 @@ LIST=${EXCLUDED_FILE_NAMES_LIST:-/qbittorrent-excluded-file-names.txt}
 CONTAINER=${QBT_CONTAINER:-qbittorrent}
 API=http://localhost:${QBT_WEBUI_PORT:-8282}/api/v2
 
+if [ ! -f "$LIST" ]; then
+  echo "$LIST is not a regular file (a directory means the host file was missing when Docker bind-mounted it)" >&2
+  exit 1
+fi
 patterns=$(tr -d '\r' < "$LIST" \
   | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e '/^$/d' -e '/^#/d')
 if [ -z "$patterns" ]; then
