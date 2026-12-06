@@ -57,8 +57,13 @@ var plugin = async function (args) {
 
     args.variables.ffmpegCommand.overallOuputArguments.push('-c:v', encoder);
 
-    args.variables.ffmpegCommand.streams.forEach(function (stream) {
-        if (sharedConstants.isAttachedPic(stream)) {
+    var streams = args.variables.ffmpegCommand.streams;
+    streams.forEach(function (stream) {
+        if (stream.codec_type === 'video') {
+            args.jobLog('Video stream ' + stream.index + ': ' + stream.codec_name
+                + ', attached_pic=' + (stream.disposition || {}).attached_pic);
+        }
+        if (sharedConstants.isAttachedPic(stream, streams)) {
             stream.removed = true;
             args.jobLog('Dropping embedded cover art stream ' + stream.index + ' (' + stream.codec_name + ')');
         }

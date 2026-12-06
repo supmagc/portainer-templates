@@ -119,13 +119,30 @@ function encodedFps(vStream) {
 
 // ---- Stream helpers ------------------------------------------------------------------------
 
-// Embedded cover art (mjpeg/png) is a "video" stream too - never treat it as the video.
-function isAttachedPic(stream) {
-    return stream.codec_type === 'video' && Number((stream.disposition || {}).attached_pic) === 1;
+// Image codecs that show up as embedded cover art.
+var COVER_ART_CODECS = ['mjpeg', 'png', 'bmp', 'gif', 'webp'];
+
+function isImageVideo(stream) {
+    return stream.codec_type === 'video' && COVER_ART_CODECS.indexOf(String(stream.codec_name)) !== -1;
+}
+
+// Embedded cover art is a "video" stream too - never treat it as the video. Tdarr's cached
+// ffProbeData can lack the attached_pic flag, so an image-codec stream next to a real video
+// stream also counts (a lone MJPEG stream is an MJPEG video, not cover art).
+function isAttachedPic(stream, streams) {
+    if (stream.codec_type !== 'video') {
+        return false;
+    }
+    if (Number((stream.disposition || {}).attached_pic) === 1) {
+        return true;
+    }
+    return isImageVideo(stream) && (streams || []).some(function (s) {
+        return s !== stream && s.codec_type === 'video' && !isImageVideo(s);
+    });
 }
 
 function mainVideoStream(streams) {
-    return streams.find(function (s) { return s.codec_type === 'video' && !isAttachedPic(s); });
+    return streams.find(function (s) { return s.codec_type === 'video' && !isAttachedPic(s, streams); });
 }
 
 module.exports = {
