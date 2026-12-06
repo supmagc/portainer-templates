@@ -237,6 +237,8 @@ services:
       - ENABLE_WEB_SEARCH=true
       - WEB_SEARCH_ENGINE=searxng
       - SEARXNG_QUERY_URL=http://searxng:8080/search
+      - CONTENT_EXTRACTION_ENGINE=external
+      - EXTERNAL_DOCUMENT_LOADER_URL=http://xberg:8000
     deploy:
       resources:
         limits:

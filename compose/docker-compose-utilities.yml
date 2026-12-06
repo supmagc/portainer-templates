@@ -432,6 +432,34 @@ services:
         limits:
           memory: 512M
 
+  xberg:
+    image: ghcr.io/xberg-io/xberg:core
+    container_name: xberg
+    user: ${APP_USER}:${APP_GROUP}   # VERIFY: non-image uid undocumented for core; if startup fails, drop this line and chown the cache dir + secret to the image's xberg uid
+    networks:
+      - default
+    pull_policy: missing
+    restart: unless-stopped
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
+    secrets:
+      - xberg-api-token
+    volumes:
+      - /mnt/fastpool/system/processes/xberg:/app/.xberg
+    entrypoint: ["/usr/bin/tini", "--", "sh", "-c", "export XBERG_API_TOKEN=$$(cat /run/secrets/xberg-api-token); exec xberg serve --host 0.0.0.0 --port 8000"]
+    environment:
+      - TZ=${APP_TIMEZONE}
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    deploy:
+      resources:
+        limits:
+          memory: 1000M
+
 secrets:
   postgres-pass:
     file: /mnt/fastpool/system/processes/secrets/postgres-pass.txt
@@ -441,3 +469,5 @@ secrets:
     file: /mnt/fastpool/system/processes/secrets/mem0-requesty-api-key.txt
   mem0-mcp-tokens:
     file: /mnt/fastpool/system/processes/secrets/mem0-mcp-tokens.txt
+  xberg-api-token:
+    file: /mnt/fastpool/system/processes/secrets/xberg-api-token.txt

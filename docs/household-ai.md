@@ -1,4 +1,4 @@
-# Household AI: Ollama, Mem0, OpenWebUI, SearXNG
+# Household AI: Ollama, Mem0, OpenWebUI, SearXNG, Xberg
 
 | Service | Stack | Role |
 |---|---|---|
@@ -6,6 +6,7 @@
 | `mem0-mcp` | `utilities` | Mem0 long-term memory exposed as an MCP server, `mem0.utilities.bellecerise.local` |
 | `searxng` | `utilities` | Private metasearch, OpenWebUI's web search backend, `searxng.utilities.bellecerise.local` |
 | `open-webui` | `household` | Chat UI, `openwebui.household.bellecerise.local` and public `openwebui.bellecerise.be`; chat via Requesty |
+| `xberg` | `utilities` | Document extraction (Office, PDF, OCR) for OpenWebUI uploads; internal only, no port or route |
 | `mealie` | `household` | Recipe AI (ingredient parsing, page/photo import) via Requesty; see Mealie below |
 
 Dashboards: Utilities Overview has Ollama, mem0 and SearXNG rows; Household Overview has
@@ -71,7 +72,9 @@ the tool name and client type only, never the email or memory text.
 
 ## OpenWebUI
 
-- **Image:** `:slim` has no bundled embedding or Whisper models; we embed via Ollama.
+- **Image:** `:slim` has no bundled embedding or Whisper models; we embed via Ollama. It
+  has no document parsers or Playwright either: file uploads go through Xberg (below),
+  and the Playwright web loader returns a 503.
   `:slim` = `:main-slim` = `:latest-slim`, a rolling main-branch build, not the tagged
   release (verified on GHCR 2026-11-20). That's the price of Watchtower updates.
 - **Settings only apply on first boot:** most settings, the Requesty key and the RAG
@@ -100,6 +103,35 @@ the tool name and client type only, never the email or memory text.
   chat. RAG embeddings use `RAG_OLLAMA_BASE_URL`, a separate setting. If it's on, it points
   at the default `host.docker.internal:11434`, which doesn't resolve, and every model-list
   refresh logs a connection error.
+
+## Xberg
+
+Extracts text from files uploaded to OpenWebUI. `:slim` ships no document parsers: with no
+extraction engine set it only reads txt/md/csv/html/xml and rejects docx, xlsx, pptx and
+PDF with a 503 ("requires an external document extractor in slim"). Xberg (formerly
+Kreuzberg) fills that gap.
+
+- **Why Xberg:** the `:core` image is about 230 MB, against about 4.4 GB for Docling's CPU
+  image, and it needs no ML runtime at idle. It outputs Markdown with tables, handles
+  legacy .doc/.xls/.ppt, and includes Tesseract OCR for scanned PDFs and images. Switching
+  OWUI to the regular `:main` image (about 1.5 GB more) would also work, but its built-in
+  loaders flatten tables.
+- **Wiring:** OWUI's **External** engine sends `PUT http://xberg:8000/process` with the
+  raw file and `Authorization: Bearer <key>`, which is Xberg's Open WebUI endpoint. Don't
+  use OWUI's **Docling** engine against Xberg: it sends the key as `X-Api-Key` and calls
+  async endpoints.
+- **Token:** required. OWUI skips the External engine (and falls back to the 503) when the
+  API key is empty, and Xberg won't start on `0.0.0.0` without `XBERG_API_TOKEN`. Xberg
+  has no `_FILE` variant, so the entrypoint reads the secret into the env.
+- **Not exposed:** it sits in the utilities stack like SearXNG, so other stacks can use
+  it later. OWUI reaches it over `utilities_default`. It has no host port or Traefik
+  route. `/health` is unauthenticated, and the healthcheck uses it via `python3`, which the
+  image ships. Everything else needs the token, `/metrics` included, so it isn't scraped.
+- **Cache:** `/app/.xberg` (extraction cache plus any downloaded models) is
+  `processes/xberg` on the NAS, owned by 920.
+- **Young project:** renamed from Kreuzberg and restarted at v1. `:core` is a rolling tag
+  updated by Watchtower, so if uploads start failing after an update, check the `xberg`
+  logs first.
 
 ## SearXNG
 
@@ -278,6 +310,7 @@ user, mode 400:
 | `mem0-mcp-tokens.txt` | 920 | `<token> @header` for OpenWebUI, `<token> <your email>` for Claude Code |
 | `openwebui-secret-key.txt` | 970 | `openssl rand -hex 32` |
 | `openwebui-env.txt` | 970 | `DATABASE_URL=postgresql://openwebui:<hex password>@postgres:5432/openwebui` and `OPENAI_API_KEY=<Requesty key named OpenWebUI>`. Only read on first boot; later changes go in Admin → Connections |
+| `xberg-api-token.txt` | 920 | `openssl rand -hex 32`; the same value goes in OWUI's External loader API key |
 
 Postgres (as superuser): roles plus databases `mem0` and `openwebui`, each owned by its
 role, with `CREATE EXTENSION vector` in both. OpenWebUI runs with
@@ -352,3 +385,18 @@ If the step-ca root certificate isn't trusted by Claude Code (Node), point
    every message.
 6. Test: ask a model something current, for example today's weather. The reply should
    cite sources.
+
+**Xberg:**
+1. On the NAS, create `xberg-api-token.txt` in the secrets dir (`openssl rand -hex 32`),
+   chown 920, mode 400. Create `/mnt/fastpool/system/processes/xberg`, chown 920:920.
+2. Redeploy the utilities stack, then the household stack (for the OWUI env lines).
+   `xberg` should turn healthy. Its log must not say it
+   refuses to start without a token or can't write `/app/.xberg` (see the VERIFY on
+   `user:` in compose).
+3. OWUI → Admin → Settings → Documents → Content Extraction Engine = **External**:
+   - URL `http://xberg:8000` (OWUI appends `/process`).
+   - API key: the token from step 1.
+   - Save. The compose env only applies on first boot, so this step is what counts here.
+4. Test: attach a .docx, an .xlsx with a table and a scanned PDF to a chat. Each should
+   upload without the 503. Ask about a table cell to check the layout survived. For a
+   whole-document question, click the file and switch it to **Using Entire Document**.
