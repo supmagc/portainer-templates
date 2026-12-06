@@ -1,0 +1,12 @@
+{
+  "guid": "3610aa8c-d013-434f-bcec-b3ebe8f96cf7",
+  "name": "Age Rating Cleaner",
+  "description": "Map the age ratings in your library to one rating system.",
+  "overview": "Convert age ratings from any country (PG-13, FSK 16, TV-MA, ...) to the rating system of your choice.",
+  "owner": "supmagc",
+  "category": "Metadata",
+  "version": "1.1.0.0",
+  "targetAbi": "12.0.0.0",
+  "timestamp": "2026-12-05T00:00:00Z",
+  "changelog": "The target rating system now defaults to None: nothing changes until you choose one, and choosing None again turns mapping off."
+}
