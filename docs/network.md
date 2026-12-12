@@ -70,6 +70,123 @@ UDP/161. The `guest` / `work` router IPs (`192.168.2.1` / `192.168.3.1`) still h
 `lan`→`*` forward; decide per target whether it's worth a rule or should be dropped from
 the job.
 
+## DNS — dnsmasq in front of a recursive unbound
+
+**Why (2026-12-12):** Cloudflare stops answering 1.1.1.1 for Belgian IPs on
+**2027-01-02**. Google and Cisco (OpenDNS) are under the same Brussels order to block
+sites in their public resolvers. Before this change the router forwarded everything to
+those three over DoH (`https-dns-proxy` on 127.0.0.1:5053-5055). The goal is
+self-reliant, unfiltered resolution: unbound walks the DNS tree from the root servers
+itself, so no public resolver is involved. ISP DNS blocks don't apply either, because
+they only exist in the ISP's own resolvers. Checked on 2026-12-12: the router reaches
+the roots over IPv4 and IPv6, with no port-53 interception.
+
+**Layout:**
+
+```
+lan / admin clients → dnsmasq :53 (DHCP, local names, address= overrides, acme forward, adblock)
+                    → unbound 127.0.0.1#1053 / ::1#1053 (full recursion + DNSSEC)
+```
+
+- **adblock is unchanged.** It keeps its dnsmasq backend and blocks before anything is
+  forwarded.
+- **unbound listens on loopback only.** Clients can't query it directly and skip adblock.
+- **No automatic fallback (decided 2026-12-12).** dnsmasq's only upstream is unbound. If
+  unbound breaks, uncached names fail until someone fixes it; the alerts below are the
+  safety net.
+- **Public resolvers must never sit next to unbound.** dnsmasq prefers whichever upstream
+  answers fastest, so a public resolver with a warm cache would quietly win and leak its
+  filtered answers.
+- **A watchdog script with failover to the public resolvers was considered and left out
+  for now.** So was `strict-order`, which its author calls fragile, falls back on timeouts
+  only, and doesn't fall back on SERVFAIL.
+- **`guest` / `work` are unchanged.** They still hand out 8.8.8.8 and so get the Belgian
+  blocklist.
+
+**Trade-off:** queries now leave the router unencrypted, so the ISP can read the ones
+that miss the cache. Before, they were encrypted to one provider. Query minimisation
+limits what each DNS server learns, and DNSSEC lets unbound reject forged answers for
+domains that sign their records.
+
+**Status:** unbound 1.26.2 was installed and tested side by side on 2026-12-12:
+DNSSEC, IPv6, private-IP answers, latency (25–111 ms uncached, 0 ms cached). dnsmasq still
+forwards to `https-dns-proxy` until the switchover.
+
+**unbound config** (`/etc/config/unbound` and `/etc/unbound/unbound_srv.conf`, router-local,
+not in this repo). The settings that differ from the package defaults:
+
+| Setting | Value | Why |
+|---|---|---|
+| `listen_port`, `interface_auto` | `1053`, `0` | `unbound_srv.conf` adds `interface: 127.0.0.1` / `::1`. With `interface_auto 1`, unbound binds every address. |
+| `dhcp_link`, `add_local_fqdn` | `none`, `0` | dnsmasq keeps DHCP names ("serial dnsmasq" in the package README). |
+| `domain`, `domain_type` | `bellecerise.local`, `static` | Unknown `.local` names get a local NXDOMAIN instead of going to the roots. |
+| `rebind_protection` | `0` | Matches dnsmasq's deliberate `rebind_protection=0`. At `1`, unbound strips private-IP answers from public DNS. |
+| `validator`, `validator_ntp` | `1`, `1` | DNSSEC. Date checks are skipped until the clock syncs (see the chrony note below). |
+| `recursion`, `query_minimize` | `aggressive`, `1` | Prefetch on, non-strict query minimisation. |
+| `resource`, `num_threads` | `medium`, `1` | About 16 MB of cache; unbound uses about 13 MB RSS when idle. |
+| `unbound_control` | `1` | Plain-text control socket on 127.0.0.1:8953. The Prometheus collector depends on it. |
+| `iface_trig` | `lan`, `admin` | **Not `wan`:** unbound reloads on these interfaces' up events, and a reload on every PPPoE reconnect would empty its cache. |
+| `unbound_srv.conf` | `serve-expired: yes`, `serve-expired-ttl: 86400`, `serve-expired-client-timeout: 1800` | Answers from stale cache for up to a day when a site's DNS servers are unreachable. |
+
+**Gotchas found on 2026-12-12:**
+
+- **opkg keeps an existing conffile.** If `/etc/config/unbound` already exists, opkg
+  leaves it alone and writes the package default as `unbound-opkg`. A forwarding config
+  left over from 2023 was still on the router; its copy is `/root/unbound.config.2023`.
+  The package also starts itself on install, so write the config *before* installing,
+  or it starts on port 53 next to dnsmasq.
+- **chrony works with `validator_ntp`.** `/usr/sbin/chrony-hotplug` fires
+  `hotplug.ntp ACTION=stratum` after `chronyc waitsync 300`. unbound's
+  `/etc/hotplug.d/ntp/25-unbound` then writes `/var/lib/unbound/hotplug.time` and
+  restarts unbound with full date checks. If the clock doesn't sync within 5 minutes,
+  unbound keeps `val-override-date: -1` until the next reboot. To fix that by hand, run
+  `ACTION=stratum sh /etc/hotplug.d/ntp/25-unbound`. The same applies the first time
+  unbound is installed on a router that synced long ago.
+- **Saving the unbound page in LuCI restarts unbound and empties its cache.** It keeps
+  options that LuCI has no field for. Its only changes were adding `enabled '1'` and
+  `iface_trig 'admin'`, and dropping two options that were already at their defaults.
+
+**Monitoring.**
+
+- **Router collector:** the custom Lua collector
+  `hosts/openwrt/usr/lib/lua/prometheus-collectors/openwrt_services.lua` adds metrics to
+  the existing `job="openwrt"` scrape.
+  - `openwrt_service_running{service,procd_instance}`: every procd instance, plus an
+    `instance="missing"` row for any expected service that has no instance.
+  - `openwrt_dnsmasq_*_total`: counters from `ubus call dnsmasq metrics`.
+  - `openwrt_unbound_*`: `up`, queries, cache hits and misses, answers per response code,
+    bogus and stale answers, and recursion time. Read from the control socket over
+    luasocket with a 2-second timeout, so a hung unbound can't block the scrape.
+  - The OpenWrt Lua exporter has no process or service collector of its own, and no feed
+    package covers procd, dnsmasq or unbound.
+- **Probes from the NAS:** see
+  [endpoint-probes.md](endpoint-probes.md#dns-probes-router).
+- **Alerts:**
+  - `OpenWrtServiceDown`: excludes the one-time jobs `adblock`, `urandom_seed` and
+    `chronyd/instance2`. procd's `respawn` flag can't tell services from one-time jobs:
+    chronyd, miniupnpd, smcroute, urngd and ubihealthd are real services without it.
+  - `UnboundNotResponding` and `DnsCheckFailing`.
+  - These are in addition to the existing `TargetDown` for the exporter itself.
+- **Dashboard:** the Network Details dashboard has a DNS and router-services section.
+- **Installing or updating the collector:** copy it with `scp -O`, because the router has
+  no SFTP server and `scripts/deploy.ps1`'s plain `scp` fails against it. Check the syntax
+  first with
+  `lua -e 'assert(loadfile("/usr/lib/lua/prometheus-collectors/openwrt_services.lua"))'`.
+  A syntax error stops the whole exporter from starting, because it loads every collector
+  at startup. Then run `/etc/init.d/prometheus-node-exporter-lua restart`.
+
+**Backup and upgrades.**
+
+- **The collector file:** it lives outside `/etc`, so it is listed in
+  `/etc/sysupgrade.conf`. That one list drives both what a sysupgrade keeps and what the
+  nightly `openwrt-backup` DAG's `sysupgrade -k -b` exports (see
+  [backups.md](backups.md#router-and-truenas-config-exports)).
+- **The unbound files:** `/etc/config/unbound` and `/etc/unbound/unbound_srv.conf` are
+  already in the `sysupgrade -l` set, as changed package config files.
+- **Packages:** the nightly `/etc/packages.list` cron job (01:01) records unbound,
+  `libubus-lua` and `luasocket`. `/etc/restore-packages.sh` reinstalls them after an
+  upgrade. Restart the exporter afterwards so it loads the collector again.
+
 ## SQM (cake) — WAN and guest/work shaping
 
 `/etc/config/sqm` on the router (not tracked in this repo — router-local config) runs

@@ -133,7 +133,11 @@ of opkg) check that `-k` still exists. The script rejects
 any output that isn't a gzip tar containing `etc/config/network`. The router's host key is
 pinned on first contact (`accept-new`) in `dagu/job-data/openwrt-backup/known_hosts`;
 delete that file after reflashing the router. The backup only covers files in the
-`sysupgrade -l` set (see [network.md](network.md) for the `sysctl.d` footgun). Restore:
+`sysupgrade -l` set (see [network.md](network.md) for the `sysctl.d` footgun). Any custom
+file outside `/etc` must be listed in `/etc/sysupgrade.conf`, or it is in neither the backup
+nor what a sysupgrade keeps. The Prometheus collector
+`/usr/lib/lua/prometheus-collectors/openwrt_services.lua` is one such file; see
+[network.md](network.md#dns--dnsmasq-in-front-of-a-recursive-unbound). Restore:
 LuCI → System → Backup / Flash Firmware → Restore, or `sysupgrade -r <file>`.
 
 Setup, as root on `nas` (create the key **before** the first run: Docker turns a missing

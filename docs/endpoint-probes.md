@@ -36,6 +36,27 @@ blackbox-exporter runs on the NAS, which is on `lan` (192.168.1.0/24):
   in the target list on purpose so it's literally "all endpoints"; comment them out to
   silence.
 
+## DNS probes (router)
+
+The NAS checks the router's DNS the way clients use it, through dnsmasq on port 53.
+There is one blackbox job per module:
+
+| Job | Module | Query | Passes when | Targets |
+|---|---|---|---|---|
+| `blackbox-dns-resolve` | `dns_resolve` | `example.com A` | `NOERROR` | `192.168.1.1` (lan), `192.168.0.1` (admin), every 30 s |
+| `blackbox-dns-adblock` | `dns_adblock` | `doubleclick.net A` | `NXDOMAIN` (adblock's answer) | `192.168.1.1`, every 60 s |
+| `blackbox-dns-dnssec` | `dns_dnssec` | `dnssec-failed.org A` | `SERVFAIL` (validation rejects it) | `192.168.1.1`, every 60 s |
+
+**These jobs have their own alert.** `ProbeFailing` excludes `blackbox-dns-.*`, because
+its "unreachable" wording is wrong for "adblock stopped blocking". `DnsCheckFailing`
+covers them instead.
+
+**The resolve probe reacts late to a dead unbound.** dnsmasq caches `example.com`, so the
+probe keeps passing for up to that record's TTL after unbound stops answering.
+`UnboundNotResponding`, fed by the router collector, catches that case within about
+2 minutes. Background and the rest of the DNS monitoring are in
+[network.md](network.md#dns--dnsmasq-in-front-of-a-recursive-unbound).
+
 ## Traefik-endpoint discovery for blackbox
 
 The blackbox HTTP/TLS target lists in `prometheus/config.yml` are otherwise

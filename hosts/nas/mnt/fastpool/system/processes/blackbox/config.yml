@@ -33,3 +33,27 @@ modules:
         insecure_skip_verify: true   # self-signed / internal step-ca chains - this module only checks TCP+TLS reachability and probe_ssl_earliest_cert_expiry, not chain or hostname validity
       preferred_ip_protocol: ip4
       ip_protocol_fallback: false
+  dns_resolve:
+    prober: dns
+    dns:
+      query_name: example.com
+      query_type: A
+      valid_rcodes: [NOERROR]
+      preferred_ip_protocol: ip4
+      ip_protocol_fallback: false
+  dns_adblock:
+    prober: dns
+    dns:
+      query_name: doubleclick.net   # must stay on an adblock feed - swap the name if a feed change unblocks it
+      query_type: A
+      valid_rcodes: [NXDOMAIN]
+      preferred_ip_protocol: ip4
+      ip_protocol_fallback: false
+  dns_dnssec:
+    prober: dns
+    dns:
+      query_name: dnssec-failed.org
+      query_type: A
+      valid_rcodes: [SERVFAIL]
+      preferred_ip_protocol: ip4
+      ip_protocol_fallback: false

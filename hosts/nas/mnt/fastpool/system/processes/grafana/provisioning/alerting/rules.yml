@@ -243,7 +243,7 @@ groups:
               datasource: {type: prometheus, uid: prometheus}
               # tls-cert jobs scrape every 5m - an 11m max_over_time needs 2+ consecutive failed probes, not one
               expr: >-
-                probe_success{job!~".*tls-cert"}
+                probe_success{job!~".*tls-cert|blackbox-dns-.*"}
                 or max_over_time(probe_success{job=~".*tls-cert"}[11m])
               instant: true
               refId: A
@@ -1230,3 +1230,141 @@ groups:
         annotations:
           summary: "Router packet cost {{ $values.B.Value }} µs/packet"
           description: "OpenWrt softirq cost per packet has been above 90 µs for 3h - throughput is degrading with uptime; a router reboot restores it (see docs/network.md)."
+
+      - uid: dns-check-failing
+        title: DnsCheckFailing
+        condition: C
+        for: 3m
+        noDataState: NoData
+        execErrState: Error
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: prometheus
+            model:
+              datasource: {type: prometheus, uid: prometheus}
+              expr: probe_success{job=~"blackbox-dns-.*"}
+              instant: true
+              refId: A
+          - refId: B
+            relativeTimeRange: {from: 0, to: 0}
+            datasourceUid: "__expr__"
+            model:
+              datasource: {type: "__expr__", uid: "__expr__"}
+              type: reduce
+              expression: A
+              reducer: last
+              refId: B
+          - refId: C
+            relativeTimeRange: {from: 0, to: 0}
+            datasourceUid: "__expr__"
+            model:
+              datasource: {type: "__expr__", uid: "__expr__"}
+              type: threshold
+              expression: B
+              refId: C
+              conditions:
+                - evaluator: {type: lt, params: [1]}
+                  operator: {type: and}
+                  query: {params: [C]}
+                  reducer: {type: last}
+                  type: query
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.job }} failing via {{ $labels.instance }}"
+          description: "DNS check {{ $labels.job }} against {{ $labels.instance }} ({{ $labels.vlan }}) has been failing for 3+ minutes. resolve = household lookups fail; adblock = doubleclick.net no longer returns NXDOMAIN (adblock not blocking); dnssec = dnssec-failed.org no longer returns SERVFAIL (DNSSEC validation off). See docs/network.md."
+
+      - uid: openwrt-service-down
+        title: OpenWrtServiceDown
+        condition: C
+        for: 5m
+        noDataState: NoData
+        execErrState: Error
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: prometheus
+            model:
+              datasource: {type: prometheus, uid: prometheus}
+              # adjust: one-shot procd instances that exit by design
+              expr: >-
+                openwrt_service_running
+                unless on(service, procd_instance) (
+                  openwrt_service_running{service=~"adblock|urandom_seed"}
+                  or openwrt_service_running{service="chronyd", procd_instance="instance2"}
+                )
+              instant: true
+              refId: A
+          - refId: B
+            relativeTimeRange: {from: 0, to: 0}
+            datasourceUid: "__expr__"
+            model:
+              datasource: {type: "__expr__", uid: "__expr__"}
+              type: reduce
+              expression: A
+              reducer: last
+              refId: B
+          - refId: C
+            relativeTimeRange: {from: 0, to: 0}
+            datasourceUid: "__expr__"
+            model:
+              datasource: {type: "__expr__", uid: "__expr__"}
+              type: threshold
+              expression: B
+              refId: C
+              conditions:
+                - evaluator: {type: lt, params: [1]}
+                  operator: {type: and}
+                  query: {params: [C]}
+                  reducer: {type: last}
+                  type: query
+        labels:
+          severity: critical
+        annotations:
+          summary: "OpenWrt service {{ $labels.service }} not running"
+          description: "procd instance {{ $labels.service }}/{{ $labels.procd_instance }} on the router has not been running for 5+ minutes. procd_instance=missing means the service has no instance at all (stopped, or its package is gone after an upgrade). Check logread -e {{ $labels.service }} and /etc/init.d/{{ $labels.service }} status."
+
+      - uid: unbound-not-responding
+        title: UnboundNotResponding
+        condition: C
+        for: 2m
+        noDataState: NoData
+        execErrState: Error
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: prometheus
+            model:
+              datasource: {type: prometheus, uid: prometheus}
+              expr: openwrt_unbound_up
+              instant: true
+              refId: A
+          - refId: B
+            relativeTimeRange: {from: 0, to: 0}
+            datasourceUid: "__expr__"
+            model:
+              datasource: {type: "__expr__", uid: "__expr__"}
+              type: reduce
+              expression: A
+              reducer: last
+              refId: B
+          - refId: C
+            relativeTimeRange: {from: 0, to: 0}
+            datasourceUid: "__expr__"
+            model:
+              datasource: {type: "__expr__", uid: "__expr__"}
+              type: threshold
+              expression: B
+              refId: C
+              conditions:
+                - evaluator: {type: lt, params: [1]}
+                  operator: {type: and}
+                  query: {params: [C]}
+                  reducer: {type: last}
+                  type: query
+        labels:
+          severity: critical
+        annotations:
+          summary: "Unbound on the router is not responding"
+          description: "unbound has not answered its control socket (127.0.0.1:8953) for 2+ minutes. dnsmasq forwards only to unbound, so uncached names fail for the household. Check logread -e unbound, then /etc/init.d/unbound restart (see docs/network.md)."

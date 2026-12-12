@@ -94,6 +94,13 @@ Currently tracked:
   stack's Portainer env needs `SONARR_API_KEY`, `RADARR_API_KEY`, `LIDARR_API_KEY`,
   `SABNZBD_API_KEY` and `OPENWEATHER_API_KEY`. Anyone who can reach Dashy can use that proxy
   with those keys, so keep Dashy internal-only.
+- **`openwrt`** — the router (`192.168.0.1` / `192.168.1.1`). Its only tracked file is
+  the custom Prometheus Lua collector `usr/lib/lua/prometheus-collectors/openwrt_services.lua`
+  (procd service state, dnsmasq and unbound counters — see
+  [docs/network.md](docs/network.md#dns--dnsmasq-in-front-of-a-recursive-unbound)). Copy it
+  by hand with `scp -O`: dropbear has no SFTP server, so `scripts/deploy.ps1`'s plain
+  `scp` (SFTP by default since OpenSSH 9) fails against this host. Router config itself
+  stays router-local and is covered by the nightly `openwrt-backup` DAG.
 - **`openhabian`** — a native (non-Docker) Raspberry Pi install (`192.168.1.154`) running
   openHAB. Tracked files are `node_exporter`/`promtail` systemd units, Promtail's scrape
   config, and the Caddy `Caddyfile` (reverse-proxies openHAB plus `grafana.` / `influx.`

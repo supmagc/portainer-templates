@@ -211,6 +211,44 @@ scrape_configs:
       - {source_labels: [__param_target], target_label: instance}
       - {target_label: __address__, replacement: blackbox-exporter:9115}
 
+  - job_name: blackbox-dns-resolve
+    metrics_path: /probe
+    params: {module: [dns_resolve]}
+    scrape_interval: 30s
+    static_configs:
+      - targets: ["192.168.1.1"]
+        labels: {name: openwrt, vlan: lan}
+      - targets: ["192.168.0.1"]
+        labels: {name: openwrt, vlan: admin}
+    relabel_configs:
+      - {source_labels: [__address__], target_label: __param_target}
+      - {source_labels: [__param_target], target_label: instance}
+      - {target_label: __address__, replacement: blackbox-exporter:9115}
+
+  - job_name: blackbox-dns-adblock
+    metrics_path: /probe
+    params: {module: [dns_adblock]}
+    scrape_interval: 60s
+    static_configs:
+      - targets: ["192.168.1.1"]
+        labels: {name: openwrt, vlan: lan}
+    relabel_configs:
+      - {source_labels: [__address__], target_label: __param_target}
+      - {source_labels: [__param_target], target_label: instance}
+      - {target_label: __address__, replacement: blackbox-exporter:9115}
+
+  - job_name: blackbox-dns-dnssec
+    metrics_path: /probe
+    params: {module: [dns_dnssec]}
+    scrape_interval: 60s
+    static_configs:
+      - targets: ["192.168.1.1"]
+        labels: {name: openwrt, vlan: lan}
+    relabel_configs:
+      - {source_labels: [__address__], target_label: __param_target}
+      - {source_labels: [__param_target], target_label: instance}
+      - {target_label: __address__, replacement: blackbox-exporter:9115}
+
   - job_name: openhabian-grafana
     scrape_interval: 60s
     static_configs: [{targets: ["openhabian.bellecerise.local:3000"]}]
