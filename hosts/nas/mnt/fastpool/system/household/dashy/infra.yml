@@ -1,0 +1,181 @@
+pageInfo:
+  title: Infra
+sections:
+  - name: Health
+    widgets:
+      - type: customapi
+        useProxy: true
+        options:
+          url: 'https://prometheus.monitoring.bellecerise.local/api/v1/query?query=count(container_health_state%20==%201)'
+          refreshInterval: 60000
+          mappings:
+            - field: data.result.0.value.1
+              label: Healthy containers
+              format: number
+      - type: customapi
+        useProxy: true
+        options:
+          url: 'https://prometheus.monitoring.bellecerise.local/api/v1/query?query=count(container_health_state%20!=%201%20and%20container_health_state%20!=%20-1)%20or%20vector(0)'
+          refreshInterval: 60000
+          mappings:
+            - field: data.result.0.value.1
+              label: Unhealthy containers
+              format: number
+      - type: customapi
+        useProxy: true
+        options:
+          url: 'https://prometheus.monitoring.bellecerise.local/api/v1/query?query=count(probe_success%20==%200)%20or%20vector(0)'
+          refreshInterval: 60000
+          mappings:
+            - field: data.result.0.value.1
+              label: Endpoints down
+              format: number
+      - type: customapi
+        useProxy: true
+        options:
+          url: 'https://prometheus.monitoring.bellecerise.local/api/v1/query?query=count(up%20==%200)%20or%20vector(0)'
+          refreshInterval: 60000
+          mappings:
+            - field: data.result.0.value.1
+              label: Scrape targets down
+              format: number
+      - type: customapi
+        useProxy: true
+        options:
+          url: 'https://prometheus.monitoring.bellecerise.local/api/v1/query?query=sum(dagu_dag_runs_total_by_dag{status=%22failed%22})%20or%20vector(0)'
+          refreshInterval: 300000
+          mappings:
+            - field: data.result.0.value.1
+              label: Failed Dagu runs today
+              format: number
+      - type: customapi
+        useProxy: true
+        options:
+          url: 'https://prometheus.monitoring.bellecerise.local/api/v1/query?query=round(max(time()%20-%20backup_newest_file_timestamp_seconds)%20/%2086400,%200.1)'
+          refreshInterval: 300000
+          mappings:
+            - field: data.result.0.value.1
+              label: Oldest backup
+              suffix: ' days'
+      - type: customapi
+        useProxy: true
+        options:
+          url: 'https://prometheus.monitoring.bellecerise.local/api/v1/query?query=max(nvidia_smi_utilization_gpu_ratio)%20*%20100'
+          refreshInterval: 30000
+          mappings:
+            - field: data.result.0.value.1
+              label: GPU utilisation
+              format: percent
+  - name: NAS
+    widgets:
+      - type: customapi
+        useProxy: true
+        options:
+          url: 'https://prometheus.monitoring.bellecerise.local/api/v1/query?query=label_replace(round((time()%20-%20max(node_boot_time_seconds{instance=%22nas%22}))%20/%2086400,%200.1)%20or%20vector(0),%22k%22,%22uptime%22,%22%22,%22%22)%20or%20label_replace(max(node_load1{instance=%22nas%22})%20or%20vector(0),%22k%22,%22load%22,%22%22,%22%22)%20or%20label_replace(max(node_hwmon_temp_celsius{job=%22node%22,%20chip=%22platform_coretemp_0%22})%20or%20vector(0),%22k%22,%22cputemp%22,%22%22,%22%22)%20or%20label_replace(max(zpool_capacity_percent{pool=%22fastpool%22})%20or%20vector(0),%22k%22,%22fastpool%22,%22%22,%22%22)%20or%20label_replace(max(zpool_capacity_percent{pool=%22leftpool%22})%20or%20vector(0),%22k%22,%22leftpool%22,%22%22,%22%22)%20or%20label_replace(max(zpool_capacity_percent{pool=%22rightpool%22})%20or%20vector(0),%22k%22,%22rightpool%22,%22%22,%22%22)'
+          refreshInterval: 60000
+          mappings:
+            - field: data.result.0.value.1
+              label: Uptime
+              suffix: ' days'
+            - field: data.result.1.value.1
+              label: Load (1m)
+            - field: data.result.2.value.1
+              label: CPU temperature
+              suffix: ' °C'
+            - field: data.result.3.value.1
+              label: fastpool used
+              format: percent
+            - field: data.result.4.value.1
+              label: leftpool used
+              format: percent
+            - field: data.result.5.value.1
+              label: rightpool used
+              format: percent
+  - name: Nextcloud
+    widgets:
+      - type: customapi
+        useProxy: true
+        options:
+          url: 'https://prometheus.monitoring.bellecerise.local/api/v1/query?query=label_replace(sum(nextcloud_files_total)%20or%20vector(0),%22k%22,%22files%22,%22%22,%22%22)%20or%20label_replace(sum(nextcloud_users_total)%20or%20vector(0),%22k%22,%22users%22,%22%22,%22%22)%20or%20label_replace(sum(nextcloud_active_users_daily_total)%20or%20vector(0),%22k%22,%22active%22,%22%22,%22%22)%20or%20label_replace(max(nextcloud_free_space_bytes)%20or%20vector(0),%22k%22,%22free%22,%22%22,%22%22)'
+          refreshInterval: 600000
+          mappings:
+            - field: data.result.0.value.1
+              label: Files
+              format: number
+            - field: data.result.1.value.1
+              label: Users
+              format: number
+            - field: data.result.2.value.1
+              label: Active today
+              format: number
+            - field: data.result.3.value.1
+              label: Free space
+              format: bytes
+  - name: Active alerts
+    displayData:
+      cols: 2
+    widgets:
+      - type: iframe
+        options:
+          url: https://grafana.monitoring.bellecerise.local/d-solo/active-alerts/active-alerts?orgId=1&panelId=4&theme=dark&refresh=1m
+          frameHeight: 420
+  - name: ZFS pools
+    displayData:
+      cols: 2
+    widgets:
+      - type: iframe
+        options:
+          url: https://grafana.monitoring.bellecerise.local/d-solo/nas-overview/nas-overview?orgId=1&panelId=8&theme=dark&refresh=5m
+          frameHeight: 260
+  - name: Monitoring
+    items:
+      - title: Grafana
+        icon: hl-grafana
+        url: https://grafana.monitoring.bellecerise.local
+      - title: Prometheus
+        icon: hl-prometheus
+        url: https://prometheus.monitoring.bellecerise.local
+      - title: openHAB
+        icon: hl-openhab
+        url: https://openhabian.bellecerise.local
+      - title: Grafana (openHAB)
+        icon: hl-grafana
+        url: https://grafana.openhabian.bellecerise.local
+  - name: Utilities
+    items:
+      - title: Dagu
+        icon: favicon
+        url: https://dagu.utilities.bellecerise.local
+      - title: Tdarr
+        icon: hl-tdarr
+        url: https://tdarr.utilities.bellecerise.local
+      - title: dupeGuru
+        icon: favicon
+        url: https://dupeguru.utilities.bellecerise.local
+      - title: phpMyAdmin
+        icon: hl-phpmyadmin
+        url: https://phpmyadmin.utilities.bellecerise.local
+      - title: RabbitMQ
+        icon: hl-rabbitmq
+        url: https://rabbitmq.utilities.bellecerise.local
+      - title: SearXNG
+        icon: hl-searxng
+        url: https://searxng.utilities.bellecerise.local
+  - name: Network & hosts
+    items:
+      - title: Traefik
+        icon: hl-traefik
+        url: https://traefik.networking.bellecerise.local
+      - title: Traefik edge
+        icon: hl-traefik
+        url: https://traefik-edge.networking.bellecerise.local
+      - title: TrueNAS
+        icon: hl-truenas-scale
+        url: https://192.168.1.101   # VERIFY: TrueNAS UI address
+        target: newtab
+        statusCheckAllowInsecure: true
+      - title: OpenWrt
+        icon: hl-openwrt
+        url: https://192.168.0.1   # VERIFY: LuCI address; admin VLAN only, so Dashy's status check may see it as down
+        target: newtab
+        statusCheckAllowInsecure: true

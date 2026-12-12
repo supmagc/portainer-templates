@@ -7,6 +7,7 @@
 | `searxng` | `utilities` | Private metasearch, OpenWebUI's web search backend, `searxng.utilities.bellecerise.local` |
 | `open-webui` | `household` | Chat UI, `openwebui.household.bellecerise.local` and public `openwebui.bellecerise.be`; chat via Requesty |
 | `xberg` | `utilities` | Document extraction (Office, PDF, OCR) for OpenWebUI uploads; internal only, no port or route |
+| `openterminal` | `utilities` | Command-execution sandbox for OpenWebUI models; internal only, no port or route |
 | `mealie` | `household` | Recipe AI (ingredient parsing, page/photo import) via Requesty; see Mealie below |
 
 Dashboards: Utilities Overview has Ollama, mem0 and SearXNG rows; Household Overview has
@@ -132,6 +133,27 @@ Kreuzberg) fills that gap.
 - **Young project:** renamed from Kreuzberg and restarted at v1. `:core` is a rolling tag
   updated by Watchtower, so if uploads start failing after an update, check the `xberg`
   logs first.
+
+## Open Terminal
+
+A shell the OpenWebUI models can run commands in (files, scripts, data analysis). Runs the
+`:latest` image (about 4 GB, with Python, Node, ffmpeg and sudo), since `:slim`/`:alpine`
+only have git, curl and jq.
+
+- **Not exposed:** utilities stack, port 8000 on `utilities_default` only, no host port or
+  Traefik route. OWUI connects to `http://openterminal:8000` (not `localhost`).
+- **Key:** required, read from the secret via `OPEN_TERMINAL_API_KEY_FILE`. Without one the
+  container generates a key and prints it in its log.
+- **Blast radius:** the model can do anything the container user can, including
+  `sudo`, inside the container. It has no Docker socket and no NAS mounts, only its home
+  (`processes/openterminal`). Don't add mounts of media or secrets without a reason.
+- **No healthcheck:** the docs define no health endpoint (only `/docs`), so none is set.
+- **User:** the image runs as uid/gid 1000 (`user`), so the home dir and the secret are
+  owned by 1000:1000, not 920. Compose sets no `user:`; whether the image tolerates an
+  override is untested. With the secret owned by 920 the entrypoint dies with "Permission
+  denied" on the key file.
+- **Unverified:** the OWUI-side connection steps were not read from the docs; do them via
+  Admin → Settings → Integrations and check the UI.
 
 ## SearXNG
 
@@ -311,6 +333,7 @@ user, mode 400:
 | `openwebui-secret-key.txt` | 970 | `openssl rand -hex 32` |
 | `openwebui-env.txt` | 970 | `DATABASE_URL=postgresql://openwebui:<hex password>@postgres:5432/openwebui` and `OPENAI_API_KEY=<Requesty key named OpenWebUI>`. Only read on first boot; later changes go in Admin → Connections |
 | `xberg-api-token.txt` | 920 | `openssl rand -hex 32`; the same value goes in OWUI's External loader API key |
+| `openterminal-api-key.txt` | 1000 | `openssl rand -hex 32`; the same value goes in OWUI's terminal connection |
 
 Postgres (as superuser): roles plus databases `mem0` and `openwebui`, each owned by its
 role, with `CREATE EXTENSION vector` in both. OpenWebUI runs with
@@ -400,3 +423,13 @@ If the step-ca root certificate isn't trusted by Claude Code (Node), point
 4. Test: attach a .docx, an .xlsx with a table and a scanned PDF to a chat. Each should
    upload without the 503. Ask about a table cell to check the layout survived. For a
    whole-document question, click the file and switch it to **Using Entire Document**.
+
+**Open Terminal:**
+1. On the NAS, create `openterminal-api-key.txt` in the secrets dir (`openssl rand -hex 32`)
+   and `/mnt/fastpool/system/processes/openterminal`. Chown both to 1000:1000, mode 400 on
+   the secret.
+2. Redeploy the utilities stack. Check `docker logs openterminal`: it must not complain
+   about reading the key file or writing `/home/user`.
+3. OWUI → Admin → Settings → Integrations → add a terminal: URL `http://openterminal:8000`,
+   key from step 1. No household-stack redeploy is needed.
+4. Test: ask a model to create a file and run a script in it.

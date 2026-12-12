@@ -7,6 +7,12 @@ networks:
     driver: bridge
   utilities_default:
     external: true
+  multimedia_default:
+    external: true
+  downloads_default:
+    external: true
+  monitoring_default:
+    external: true
 
 services:
   mealie:
@@ -99,10 +105,14 @@ services:
       start_period: 20s
 
   homarr:
-    image: ghcr.io/homarr-labs/homarr:latest
+    image: ghcr.io/homarr-labs/homarr:v2
     container_name: homarr
     networks:
       - default
+      - multimedia_default
+      - downloads_default
+      - utilities_default
+      - monitoring_default
     pull_policy: missing
     restart: unless-stopped
     labels:
@@ -123,41 +133,13 @@ services:
       - homarr-encryption-key
     volumes:
       - /mnt/fastpool/system/household/homarr:/appdata
+      # - /var/run/docker.sock:/var/run/docker.sock:ro   # optional: Docker stats widget + container start/stop; gives Homarr root-equivalent host access
     environment:
       - TZ=${APP_TIMEZONE}
       - PUID=${APP_USER}
       - PGID=${APP_GROUP}
       - BASE_URL=https://homarr.${NETWORK_DOMAIN}
       - SECRET_ENCRYPTION_KEY_FILE=/run/secrets/homarr-encryption-key
-
-  homepage:
-    image: ghcr.io/gethomepage/homepage:latest
-    container_name: homepage
-    networks:
-      - default
-    pull_policy: missing
-    restart: unless-stopped
-    labels:
-      - "com.centurylinklabs.watchtower.enable=true"
-      - "traefik.enable=true"
-      - "traefik.http.middlewares.homepage-https-redirect.redirectscheme.scheme=https"
-      - "traefik.http.routers.homepage.rule=Host(`homepage.${NETWORK_DOMAIN}`)"
-      - "traefik.http.routers.homepage.entrypoints=web"
-      - "traefik.http.routers.homepage.middlewares=homepage-https-redirect"
-      - "traefik.http.routers.homepage-secure.rule=Host(`homepage.${NETWORK_DOMAIN}`)"
-      - "traefik.http.routers.homepage-secure.entrypoints=web-secure"
-      - "traefik.http.routers.homepage-secure.tls=true"
-      - "traefik.http.routers.homepage-secure.tls.certresolver=stepca"
-      - "traefik.http.services.homepage.loadbalancer.server.port=3000"
-    ports:
-      - ${NETWORK_INTERFACE}:3000:3000/tcp
-    volumes:
-      - /mnt/fastpool/system/household/homepage:/app/config
-    environment:
-      - TZ=${APP_TIMEZONE}
-      - PUID=${APP_USER}
-      - PGID=${APP_GROUP}
-      - HOMEPAGE_ALLOWED_HOSTS=homepage.${NETWORK_DOMAIN},${NETWORK_INTERFACE}:3000
 
   dashy:
     image: lissy93/dashy:latest
@@ -182,15 +164,22 @@ services:
     ports:
       - ${NETWORK_INTERFACE}:4000:8080/tcp
     volumes:
-      - /mnt/fastpool/system/household/dashy:/app/user-data   # must contain conf.yml before first start
+      - /mnt/fastpool/system/household/dashy:/app/user-data
+      - /mnt/fastpool/system/cert/root_ca.crt:/certs/root_ca.crt:ro
     environment:
       - TZ=${APP_TIMEZONE}
       - NODE_ENV=production
+      - NODE_EXTRA_CA_CERTS=/certs/root_ca.crt
+      - DASHY_SONARR_API_KEY=${SONARR_API_KEY}
+      - DASHY_RADARR_API_KEY=${RADARR_API_KEY}
+      - DASHY_LIDARR_API_KEY=${LIDARR_API_KEY}
+      - DASHY_SABNZBD_API_KEY=${SABNZBD_API_KEY}
+      - DASHY_OPENWEATHER_API_KEY=${OPENWEATHER_API_KEY}
 
   openwebui:
     image: ghcr.io/open-webui/open-webui:slim
     container_name: openwebui
-    user: ${APP_USER}:${APP_GROUP}   # VERIFY: upstream calls non-root untested; drop this line if startup fails on permissions
+    user: ${APP_USER}:${APP_GROUP}
     networks:
       - default
       - utilities_default

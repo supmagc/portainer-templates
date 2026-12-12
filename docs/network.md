@@ -259,3 +259,16 @@ by `/home/openhabian/acme-renew.sh` (root cron, `0 3 * * *`). Hard-won details:
 There is a Grafana alert (`CertExpiringSoon`, in `rules.yml`) whose most load-bearing job
 is watching these three subdomains' shared cert, since nothing else notices a silent
 renewal failure.
+
+## Shared `embed` middleware (iframe embedding, 2026-12-06)
+
+Defined once on the internal `traefik` container's labels: strips `X-Frame-Options` and sets
+`Content-Security-Policy: frame-ancestors 'self' https://*.bellecerise.local`, so any internal
+site (Dashy, Organizr, Homarr) may frame the app and nothing else can. Attach it per router with
+`traefik.http.routers.<name>-secure.middlewares=embed@docker`, **only** for apps that block
+framing (currently Dagu, Navidrome). Not entrypoint-wide on purpose: Traefik *replaces* an
+upstream CSP rather than adding a second one (`res.Header.Set` in unrolled/secure's
+`ModifyResponseHeaders`), so it would wipe the app's own policy, e.g. qBittorrent's
+`script-src`. Apps that already allow framing need nothing. The networking stack must be
+deployed first: a router referencing a middleware that doesn't exist yet is disabled (404).
+Find blockers with a redirect-following header check (`curl -skL -D - -o /dev/null …`).

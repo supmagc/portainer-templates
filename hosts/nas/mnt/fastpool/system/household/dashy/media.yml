@@ -1,0 +1,163 @@
+pageInfo:
+  title: Media
+sections:
+  - name: Coming up
+    widgets:
+      - type: calendar
+        options:
+          days: 14
+          limit: 15
+          calendarUrl:
+            - name: Series
+              url: https://sonarr.media.bellecerise.local/feed/v3/calendar/Sonarr.ics?apikey=DASHY_SONARR_API_KEY&pastDays=0&futureDays=14
+            - name: Movies
+              url: https://radarr.media.bellecerise.local/feed/v3/calendar/Radarr.ics?apikey=DASHY_RADARR_API_KEY&pastDays=0&futureDays=14
+            - name: Music
+              url: https://lidarr.media.bellecerise.local/feed/v1/calendar/Lidarr.ics?apikey=DASHY_LIDARR_API_KEY&pastDays=0&futureDays=14
+  - name: Library status
+    widgets:
+      - type: customapi
+        useProxy: true
+        options:
+          url: 'https://prometheus.monitoring.bellecerise.local/api/v1/query?query=label_replace(sum(jellyfin_media_count{type=%22Movie%22})%20or%20vector(0),%22k%22,%22movie%22,%22%22,%22%22)%20or%20label_replace(sum(jellyfin_media_count{type=%22Series%22})%20or%20vector(0),%22k%22,%22series%22,%22%22,%22%22)%20or%20label_replace(sum(jellyfin_media_count{type=%22Episode%22})%20or%20vector(0),%22k%22,%22episode%22,%22%22,%22%22)%20or%20label_replace(sum(jellyfin_media_count{type=%22Song%22})%20or%20vector(0),%22k%22,%22song%22,%22%22,%22%22)'
+          refreshInterval: 600000
+          mappings:
+            - field: data.result.0.value.1
+              label: Movies
+              format: number
+            - field: data.result.1.value.1
+              label: Series
+              format: number
+            - field: data.result.2.value.1
+              label: Episodes
+              format: number
+            - field: data.result.3.value.1
+              label: Songs
+              format: number
+      - type: customapi
+        useProxy: true
+        options:
+          url: 'https://prometheus.monitoring.bellecerise.local/api/v1/query?query=sum(sonarr_episode_missing_total)%20or%20vector(0)'
+          refreshInterval: 300000
+          mappings:
+            - field: data.result.0.value.1
+              label: Episodes missing
+              format: number
+      - type: customapi
+        useProxy: true
+        options:
+          url: 'https://prometheus.monitoring.bellecerise.local/api/v1/query?query=sum(radarr_movie_missing_total)%20or%20vector(0)'
+          refreshInterval: 300000
+          mappings:
+            - field: data.result.0.value.1
+              label: Movies missing
+              format: number
+      - type: customapi
+        useProxy: true
+        options:
+          url: 'https://prometheus.monitoring.bellecerise.local/api/v1/query?query=sum(lidarr_albums_missing_total)%20or%20vector(0)'
+          refreshInterval: 300000
+          mappings:
+            - field: data.result.0.value.1
+              label: Albums missing
+              format: number
+      - type: customapi
+        useProxy: true
+        options:
+          url: 'https://prometheus.monitoring.bellecerise.local/api/v1/query?query=sum({__name__=~%22(sonarr|radarr|lidarr)_queue_total%22})%20or%20vector(0)'
+          refreshInterval: 60000
+          mappings:
+            - field: data.result.0.value.1
+              label: '*arr queue'
+              format: number
+      - type: customapi
+        useProxy: true
+        options:
+          url: 'https://prometheus.monitoring.bellecerise.local/api/v1/query?query=sum(jellyfin_transcoding_sessions)%20or%20vector(0)'
+          refreshInterval: 30000
+          mappings:
+            - field: data.result.0.value.1
+              label: Jellyfin transcodes
+              format: number
+  - name: Download status
+    widgets:
+      - type: sabnzbd
+        useProxy: true
+        options:
+          sabnzbdUrl: https://sabnzbd.downloads.bellecerise.local
+          apiKey: DASHY_SABNZBD_API_KEY
+      - type: customapi
+        useProxy: true
+        options:
+          url: 'https://prometheus.monitoring.bellecerise.local/api/v1/query?query=sum(sabnzbd_queue_download_rate_bytes_per_second)%20or%20vector(0)'
+          refreshInterval: 30000
+          mappings:
+            - field: data.result.0.value.1
+              label: SABnzbd speed
+              format: bytes
+              suffix: /s
+      - type: customapi
+        useProxy: true
+        options:
+          url: 'https://prometheus.monitoring.bellecerise.local/api/v1/query?query=sum(sabnzbd_queue_remaining_bytes)%20or%20vector(0)'
+          refreshInterval: 60000
+          mappings:
+            - field: data.result.0.value.1
+              label: SABnzbd left
+              format: bytes
+      - type: customapi
+        useProxy: true
+        options:
+          url: 'https://prometheus.monitoring.bellecerise.local/api/v1/query?query=sum(rate(qbittorrent_dl_info_data_total[5m]))%20or%20vector(0)'
+          refreshInterval: 30000
+          mappings:
+            - field: data.result.0.value.1
+              label: qBittorrent speed
+              format: bytes
+              suffix: /s
+      - type: customapi
+        useProxy: true
+        options:
+          url: 'https://prometheus.monitoring.bellecerise.local/api/v1/query?query=sum(qbittorrent_torrents_count{status=~%22downloading|stalledDL|metaDL|forcedMetaDL|forcedDL|queuedDL%22})%20or%20vector(0)'
+          refreshInterval: 60000
+          mappings:
+            - field: data.result.0.value.1
+              label: Torrents downloading
+              format: number
+  - name: Library management
+    items:
+      - title: Sonarr
+        icon: hl-sonarr
+        url: https://sonarr.media.bellecerise.local
+      - title: Radarr
+        icon: hl-radarr
+        url: https://radarr.media.bellecerise.local
+      - title: Lidarr
+        icon: hl-lidarr
+        url: https://lidarr.media.bellecerise.local
+      - title: Bazarr
+        icon: hl-bazarr
+        url: https://bazarr.media.bellecerise.local
+      - title: Organizr
+        icon: hl-organizr
+        url: https://organizr.media.bellecerise.local
+  - name: Downloads
+    items:
+      - title: Prowlarr
+        icon: hl-prowlarr
+        url: https://prowlarr.downloads.bellecerise.local
+      - title: qBittorrent
+        icon: hl-qbittorrent
+        url: https://qbittorrent.downloads.bellecerise.local
+      - title: SABnzbd
+        icon: hl-sabnzbd
+        url: https://sabnzbd.downloads.bellecerise.local
+      - title: Cleanuparr
+        icon: hl-cleanuparr
+        url: https://cleanuparr.downloads.bellecerise.local
+      - title: BitMagnet
+        icon: hl-bitmagnet
+        url: https://bitmagnet.downloads.bellecerise.local
+      - title: Spotweb
+        icon: favicon
+        url: https://spotweb.downloads.bellecerise.local

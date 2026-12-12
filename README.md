@@ -40,7 +40,7 @@ consumer. Values come from Portainer's per-stack environment UI, not a committed
 | `compose/docker-compose-nextcloud.yml` | `nextcloud` | Nextcloud (+ cron/web/onlyoffice/rebuilder sidecars) and its dedicated MariaDB |
 | `compose/docker-compose-utilities.yml` | `utilities` | MariaDB, PostgreSQL, Redis, RabbitMQ, Watchtower, phpMyAdmin, Dagu, chromedp, dupeguru, tdarr, Ollama (embeddings), mem0-mcp, SearXNG (web search) (see [docs/household-ai.md](docs/household-ai.md)) |
 | `compose/docker-compose-syncthing.yml` | `syncthing` | Syncthing |
-| `compose/docker-compose-household.yml` | `household` | Mealie (recipes), Vikunja (tasks), both on the shared `utilities` Postgres; Homarr, Homepage and Dashy dashboards; OpenWebUI (chat, see [docs/household-ai.md](docs/household-ai.md)). Data lives under `/mnt/fastpool/system/household/` as `nas_household` (970) |
+| `compose/docker-compose-household.yml` | `household` | Mealie (recipes), Vikunja (tasks), both on the shared `utilities` Postgres; Homarr and Dashy dashboards; OpenWebUI (chat, see [docs/household-ai.md](docs/household-ai.md)). Data lives under `/mnt/fastpool/system/household/` as `nas_household` (970) |
 
 ### NAS users and groups
 
@@ -85,7 +85,15 @@ Currently tracked:
   it can't reach other stacks' containers directly) via a `<name>-public` router
   (`web-secure`, `tls.certResolver: dynu`) plus a `<name>-public-redirect` router (`web` →
   https), since this Traefik instance has no Docker provider/labels wired up. Also
-  Dashy's `household/dashy/conf.yml` (`preventWriteToDisk` is on, so edit it here, not in the UI).
+  Dashy's `household/dashy/conf.yml` plus its sub-pages `media.yml` / `infra.yml`
+  (`preventWriteToDisk` is on, so edit them here, not in the UI). Its number tiles are
+  `customapi` widgets querying Prometheus's HTTP API through Dashy's proxy, so they need
+  no app API keys. The query in each URL must be percent-encoded (a raw `+` becomes a space).
+  Widgets that do need a key (*arr calendar feeds, SABnzbd, weather) reference a `DASHY_*`
+  env var by name; Dashy's proxy swaps the real value in server-side, so the household
+  stack's Portainer env needs `SONARR_API_KEY`, `RADARR_API_KEY`, `LIDARR_API_KEY`,
+  `SABNZBD_API_KEY` and `OPENWEATHER_API_KEY`. Anyone who can reach Dashy can use that proxy
+  with those keys, so keep Dashy internal-only.
 - **`openhabian`** — a native (non-Docker) Raspberry Pi install (`192.168.1.154`) running
   openHAB. Tracked files are `node_exporter`/`promtail` systemd units, Promtail's scrape
   config, and the Caddy `Caddyfile` (reverse-proxies openHAB plus `grafana.` / `influx.`

@@ -150,6 +150,7 @@ services:
       - PGID=${APP_USER}
       - PUID=${APP_GROUP}
       - TZ=${APP_TIMEZONE}
+      - PROWLARR__SERVER__TRUSTEDNETWORKS=172.16.0.0/12
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:9696" ]
       interval: 1m30s

@@ -181,3 +181,16 @@ own `vchord-postgres` container isn't needed. No volumes: all state is in the da
 - Embeddings are off until a provider is configured in the Streamystats UI (any
   OpenAI-compatible endpoint). Not configured, by choice: no extra model service.
 - Add `streamystats` to the Dagu `postgres-backup` database list.
+
+## *arr apps behind Traefik: `TrustedNetworks` (2026-12-06)
+
+Sonarr, Radarr, Lidarr and Prowlarr only honour `X-Forwarded-Proto`/`-For`/`-Host` from
+networks in their `TrustedNetworks` setting (added in all four in late Aug 2026). Empty, it
+trusts loopback only, so behind Traefik they think the request was plain HTTP and redirect a
+logged-out visitor to `http://…/login`. A normal tab survives that (Traefik bounces it to
+https), but an HTTPS page that frames the app (Dashy's workspace view) gets the redirect
+blocked as mixed content and shows an empty pane. The compose files set
+`<APP>__SERVER__TRUSTEDNETWORKS=172.16.0.0/12` (env maps to `<App>:Server:TrustedNetworks`),
+broad on purpose: Traefik sits on eight stack networks and may reach an app over any of
+them. Check: `curl -skI https://sonarr.media.bellecerise.local/` should now show an
+`https://` `location`.

@@ -81,6 +81,7 @@ services:
       - "traefik.http.routers.dagu-secure.entrypoints=web-secure"
       - "traefik.http.routers.dagu-secure.tls=true"
       - "traefik.http.routers.dagu-secure.tls.certresolver=stepca"
+      - "traefik.http.routers.dagu-secure.middlewares=embed@docker"
       - "traefik.http.services.dagu.loadbalancer.server.port=8080"
     ports:
       - ${NETWORK_INTERFACE}:9923:8080/tcp
@@ -460,7 +461,32 @@ services:
         limits:
           memory: 1000M
 
+  openterminal:
+    image: ghcr.io/open-webui/open-terminal:latest
+    container_name: openterminal
+    networks:
+      - default
+    pull_policy: missing
+    restart: unless-stopped
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
+    secrets:
+      - openterminal-api-key
+    volumes:
+      - /mnt/fastpool/system/processes/openterminal:/home/user   # image runs as uid 1000, so this dir and the secret must be owned by 1000:1000
+    environment:
+      - TZ=${APP_TIMEZONE}
+      - OPEN_TERMINAL_API_KEY_FILE=/run/secrets/openterminal-api-key
+      - OPEN_TERMINAL_CORS_ALLOWED_ORIGINS=https://openwebui.${NETWORK_DOMAIN}
+    deploy:
+      resources:
+        limits:
+          cpus: 2
+          memory: 2000M
+
 secrets:
+  openterminal-api-key:
+    file: /mnt/fastpool/system/processes/secrets/openterminal-api-key.txt
   postgres-pass:
     file: /mnt/fastpool/system/processes/secrets/postgres-pass.txt
   mem0-postgres-password:

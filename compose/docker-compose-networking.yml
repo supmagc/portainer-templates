@@ -68,6 +68,8 @@ services:
       - "traefik.http.routers.traefik-secure.tls=true"
       - "traefik.http.routers.traefik-secure.tls.certresolver=stepca"  
       - "traefik.http.services.traefik-traefik.loadbalancer.server.port=8080"
+      - "traefik.http.middlewares.embed.headers.customresponseheaders.X-Frame-Options="
+      - "traefik.http.middlewares.embed.headers.contentsecuritypolicy=frame-ancestors 'self' https://*.bellecerise.local"   # replaces any CSP the app sends itself: only attach to apps that send none
     ports:
       - "${NETWORK_INTERFACE}:80:80"
       - "${NETWORK_INTERFACE}:443:443"

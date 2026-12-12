@@ -1,38 +1,106 @@
 pageInfo:
   title: Household
+pages:
+  - name: Media
+    path: media.yml
+  - name: Infra
+    path: infra.yml
 appConfig:
   defaultOpeningMethod: workspace
+  enableMultiTasking: true
+  statusCheck: true
+  statusCheckInterval: 60
+  iconSize: medium
+  layout: auto
   preventWriteToDisk: true   # this file is deployed from the repo; UI edits would be overwritten
 sections:
+  - name: At a glance
+    widgets:
+      - type: clock
+        options:
+          format: nl-BE
+          hideSeconds: true
+      - type: weather
+        useProxy: true
+        options:
+          apiKey: DASHY_OPENWEATHER_API_KEY
+          city: Sint-Niklaas,BE
+          units: metric
+      - type: weather-forecast
+        useProxy: true
+        options:
+          apiKey: DASHY_OPENWEATHER_API_KEY
+          city: Sint-Niklaas,BE
+          units: metric
+          numDays: 4
+      - type: customapi
+        useProxy: true
+        options:
+          url: 'https://prometheus.monitoring.bellecerise.local/api/v1/query?query=count(jellyfin_now_playing_state)%20or%20vector(0)'
+          refreshInterval: 30000
+          mappings:
+            - field: data.result.0.value.1
+              label: Now playing on Jellyfin
+              format: number
+      - type: customapi
+        useProxy: true
+        options:
+          url: 'https://prometheus.monitoring.bellecerise.local/api/v1/query?query=count(container_health_state%20!=%201%20and%20container_health_state%20!=%20-1)%20or%20vector(0)'
+          refreshInterval: 60000
+          mappings:
+            - field: data.result.0.value.1
+              label: Unhealthy containers
+              format: number
+      - type: customapi
+        useProxy: true
+        options:
+          url: 'https://prometheus.monitoring.bellecerise.local/api/v1/query?query=count(probe_success%20==%200)%20or%20vector(0)'
+          refreshInterval: 60000
+          mappings:
+            - field: data.result.0.value.1
+              label: Endpoints down
+              format: number
+      - type: customapi
+        useProxy: true
+        options:
+          url: 'https://prometheus.monitoring.bellecerise.local/api/v1/query?query=sum({__name__=~%22(sonarr|radarr|lidarr|prowlarr|bazarr)_system_health_issues%22})%20or%20vector(0)'
+          refreshInterval: 300000
+          mappings:
+            - field: data.result.0.value.1
+              label: '*arr health issues'
+              format: number
   - name: Household
     items:
       - title: Mealie
+        icon: hl-mealie
         url: https://mealie.household.bellecerise.local
       - title: Vikunja
+        icon: hl-vikunja
         url: https://vikunja.household.bellecerise.local
-      - title: Homarr
-        url: https://homarr.household.bellecerise.local
-      - title: Homepage
-        url: https://homepage.household.bellecerise.local
+      - title: OpenWebUI
+        icon: hl-open-webui
+        url: https://openwebui.household.bellecerise.local
+      - title: Nextcloud
+        icon: hl-nextcloud
+        url: https://nextcloud.bellecerise.local
   - name: Watch & listen
     items:
       - title: Jellyfin
+        icon: hl-jellyfin
         url: https://jellyfin.media.bellecerise.local
       - title: Seerr
+        icon: hl-seerr
         url: https://seerr.media.bellecerise.local
       - title: Navidrome
+        icon: hl-navidrome
         url: https://navidrome.media.bellecerise.local
       - title: Tunarr
+        icon: hl-tunarr
         url: https://tunarr.media.bellecerise.local
-  - name: Library management
+  - name: Other dashboards
+    displayData:
+      collapsed: true
     items:
-      - title: Sonarr
-        url: https://sonarr.media.bellecerise.local
-      - title: Radarr
-        url: https://radarr.media.bellecerise.local
-      - title: Lidarr
-        url: https://lidarr.media.bellecerise.local
-      - title: Bazarr
-        url: https://bazarr.media.bellecerise.local
-      - title: Organizr
-        url: https://organizr.media.bellecerise.local
+      - title: Homarr
+        icon: hl-homarr
+        url: https://homarr.household.bellecerise.local

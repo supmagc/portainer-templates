@@ -81,6 +81,7 @@ services:
       - /mnt/fastpool/system/processes/grafana/provisioning:/etc/grafana/provisioning:ro
     environment:
       - GF_SERVER_ROOT_URL=https://grafana.${NETWORK_DOMAIN}
+      - GF_SECURITY_ALLOW_EMBEDDING=true
       - TZ=${APP_TIMEZONE}
 
   loki:
