@@ -85,21 +85,45 @@ the roots over IPv4 and IPv6, with no port-53 interception.
 
 ```
 lan / admin clients → dnsmasq :53 (DHCP, local names, address= overrides, acme forward, adblock)
-                    → unbound 127.0.0.1#1053 / ::1#1053 (full recursion + DNSSEC)
+   strict-order     → 1. unbound 127.0.0.1#1053 (full recursion + DNSSEC)
+                    → 2. https-dns-proxy 127.0.0.1#5053 → Quad9 "Unsecured" (dns10.quad9.net)
+                    → 3. https-dns-proxy 127.0.0.1#5054 → DNS4EU "Unfiltered" (court-ordered blocks apply)
 ```
 
 - **adblock is unchanged.** It keeps its dnsmasq backend and blocks before anything is
-  forwarded.
+  forwarded, whichever upstream answers.
 - **unbound listens on loopback only.** Clients can't query it directly and skip adblock.
-- **No automatic fallback (decided 2026-12-12).** dnsmasq's only upstream is unbound. If
-  unbound breaks, uncached names fail until someone fixes it; the alerts below are the
-  safety net.
-- **Public resolvers must never sit next to unbound.** dnsmasq prefers whichever upstream
-  answers fastest, so a public resolver with a warm cache would quietly win and leak its
-  filtered answers.
-- **A watchdog script with failover to the public resolvers was considered and left out
-  for now.** So was `strict-order`, which its author calls fragile, falls back on timeouts
-  only, and doesn't fall back on SERVFAIL.
+- **dnsmasq answers about 79% of lookups itself** (its cache, local names, adblock). Of the
+  rest, unbound answers about 20% from its own cache, so roughly 18% of household lookups
+  need a full recursive lookup (measured over 6 hours on 2026-12-13).
+- **`strict-order` is mandatory.** Without it, dnsmasq sends queries to whichever upstream
+  answered fastest, re-checking every 50 queries or 20 seconds (`FORWARD_TEST` /
+  `FORWARD_TIME` in dnsmasq's `config.h`). A public resolver with a warm cache would win
+  most of those checks while unbound is healthy.
+- **How strict-order fails over** (dnsmasq 2.93 `forward.c`, confirmed with a throwaway
+  dnsmasq on port 5399):
+  - **unbound down:** dnsmasq only moves to the next server when the *device* retries, and
+    it never remembers that unbound is down. While unbound is out, every lookup dnsmasq
+    can't answer itself waits one retry (about 5 s with drill). `fast-dns-retry` doesn't
+    help: it resends to the same server.
+  - **unbound answers SERVFAIL** (DNSSEC-broken or dead domains): dnsmasq immediately tries
+    Quad9, then DNS4EU, so those names leak to the fallbacks. When the last one also
+    answers SERVFAIL, **the device gets no answer at all** and times out (15 s with drill)
+    instead of failing fast. Accepted on 2026-12-13. It's also why there's no blackbox
+    DNSSEC probe through dnsmasq: the collector checks DNSSEC on unbound directly.
+- **https-dns-proxy must never edit dnsmasq.** `dnsmasq_config_update` must be `'-'`. `'0'`
+  means "dnsmasq instance 0", not off (`is_alnum` in its init script). An unset option
+  defaults to `'*'` (all instances). Either way, every start of https-dns-proxy (boot,
+  every WAN up event) would add its ports to dnsmasq's server list. Its `stop` also
+  restores any `doh_backup_server` list from `/etc/config/dhcp`; those `doh_*` options
+  were deleted on 2026-12-13.
+- **The DoH URLs** come from the package's own `/usr/share/https-dns-proxy/providers.json`.
+  Mullvad was dropped: it announced its public DNS would close on 2026-11-02 (and sponsors
+  Quad9 instead).
+- **dnsdist was tried and removed (2026-12-13).** It fails over properly (health checks,
+  an ordered list, SERVFAIL passed straight back to the device). It was removed because of
+  its cost: 78 MB RSS and about 4.1 MB of flash for `dnsdist-full` with its libraries
+  (ipk sizes are compressed, so they understate this), and no LuCI page.
 - **`guest` / `work` are unchanged.** They still hand out 8.8.8.8 and so get the Belgian
   blocklist.
 
@@ -108,9 +132,12 @@ that miss the cache. Before, they were encrypted to one provider. Query minimisa
 limits what each DNS server learns, and DNSSEC lets unbound reject forged answers for
 domains that sign their records.
 
-**Status:** unbound 1.26.2 was installed and tested side by side on 2026-12-12:
-DNSSEC, IPv6, private-IP answers, latency (25–111 ms uncached, 0 ms cached). dnsmasq still
-forwards to `https-dns-proxy` until the switchover.
+**Status:** unbound 1.26.2 was installed and tested side by side on 2026-12-12: DNSSEC,
+IPv6, private-IP answers, latency (25–111 ms uncached, 0 ms cached). dnsmasq was switched
+to `server=127.0.0.1#1053` only, with `cachesize 1000`, on **2026-12-12 at 18:08**. The
+before/after lookup checks were identical. On 2026-12-13 dnsdist was in front of unbound
+for a few hours. The strict-order chain above, with the two https-dns-proxy instances,
+replaces it: **written on 2026-12-13, NOT deployed yet.**
 
 **unbound config** (`/etc/config/unbound` and `/etc/unbound/unbound_srv.conf`, router-local,
 not in this repo). The settings that differ from the package defaults:
@@ -157,6 +184,14 @@ not in this repo). The settings that differ from the package defaults:
   - `openwrt_unbound_*`: `up`, queries, cache hits and misses, answers per response code,
     bogus and stale answers, and recursion time. Read from the control socket over
     luasocket with a 2-second timeout, so a hung unbound can't block the scrape.
+  - `openwrt_dns_upstream_up{upstream,server}`: one real `example.com` query from the
+    router to each entry of the strict-order chain. This catches a fallback that has
+    quietly stopped working, for example a provider withdrawing from Belgium.
+  - `openwrt_unbound_dnssec_validating`: 1 when unbound answers `dnssec-failed.org` with
+    SERVFAIL.
+  - These DNS probes are listed in `DNS_PROBES`. They are sent in parallel, with a
+    3-second limit; keep the ports in step with dnsmasq's server list. Each scrape costs
+    about 10 ms: unbound and the proxies answer from cache.
   - The OpenWrt Lua exporter has no process or service collector of its own, and no feed
     package covers procd, dnsmasq or unbound.
 - **Probes from the NAS:** see
@@ -165,9 +200,16 @@ not in this repo). The settings that differ from the package defaults:
   - `OpenWrtServiceDown`: excludes the one-time jobs `adblock`, `urandom_seed` and
     `chronyd/instance2`. procd's `respawn` flag can't tell services from one-time jobs:
     chronyd, miniupnpd, smcroute, urngd and ubihealthd are real services without it.
-  - `UnboundNotResponding` and `DnsCheckFailing`.
+  - `UnboundNotResponding` (critical): the control socket or the `example.com` test query
+    has failed for 2 minutes. This means the household is on the slow fallback path.
+  - `DnssecNotValidating` (warning, after 10 minutes). It is held back while the control
+    socket is down.
+  - `DnsCheckFailing`: the resolve and adblock probes through dnsmasq.
+  - `DnsFallbackDown` (warning, after 15 minutes): an https-dns-proxy instance stopped
+    answering.
   - These are in addition to the existing `TargetDown` for the exporter itself.
 - **Dashboard:** the Network Details dashboard has a DNS and router-services section.
+- **Failure drills** (written, not run yet): [dns-drills.md](dns-drills.md).
 - **Installing or updating the collector:** copy it with `scp -O`, because the router has
   no SFTP server and `scripts/deploy.ps1`'s plain `scp` fails against it. Check the syntax
   first with
@@ -184,8 +226,13 @@ not in this repo). The settings that differ from the package defaults:
 - **The unbound files:** `/etc/config/unbound` and `/etc/unbound/unbound_srv.conf` are
   already in the `sysupgrade -l` set, as changed package config files.
 - **Packages:** the nightly `/etc/packages.list` cron job (01:01) records unbound,
-  `libubus-lua` and `luasocket`. `/etc/restore-packages.sh` reinstalls them after an
-  upgrade. Restart the exporter afterwards so it loads the collector again.
+  https-dns-proxy, `libubus-lua` and `luasocket`. `/etc/restore-packages.sh` reinstalls
+  them after an upgrade. Restart the exporter afterwards so it loads the collector again.
+- **Gap after a sysupgrade:** neither unbound nor https-dns-proxy is in the stock image. So
+  until the restore runs, every dnsmasq upstream is missing and DNS is down, and the
+  restore's `opkg update` can't resolve the feed either. Before running the restore,
+  temporarily add `uci add_list dhcp.@dnsmasq[0].server='9.9.9.10'` (and remove it
+  afterwards). Or build the image with the packages included (owut, not tried yet).
 
 ## SQM (cake) — WAN and guest/work shaping
 

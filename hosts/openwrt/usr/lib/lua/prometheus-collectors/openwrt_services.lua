@@ -2,7 +2,17 @@ local ubus = require("ubus")
 local socket = require("socket")
 
 -- adjust: services that must always have a running instance; a missing one is reported as procd_instance="missing"
-local EXPECTED_SERVICES = { "dnsmasq", "unbound", "chronyd", "dropbear", "odhcpd", "uhttpd" }
+local EXPECTED_SERVICES = { "dnsmasq", "unbound", "https-dns-proxy", "chronyd", "dropbear", "odhcpd", "uhttpd" }
+
+-- adjust: keep the upstream ports in step with dnsmasq's strict-order server list and /etc/config/https-dns-proxy
+local DNS_PROBES = {
+  { upstream = "unbound", port = 1053, qname = "example.com", rcode = 0 },
+  { upstream = "quad9", port = 5053, qname = "example.com", rcode = 0 },
+  { upstream = "dns4eu", port = 5054, qname = "example.com", rcode = 0 },
+  { dnssec = true, port = 1053, qname = "dnssec-failed.org", rcode = 2 },
+}
+
+math.randomseed(os.time())
 
 local DNSMASQ_COUNTERS = {
   "dns_queries_forwarded", "dns_local_answered", "dns_stale_answered",
@@ -66,6 +76,54 @@ local function scrape_unbound()
   end
 end
 
+local function dns_query(id, qname)
+  local q = string.char(math.floor(id / 256), id % 256, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0)
+  for label in qname:gmatch("[^.]+") do q = q .. string.char(#label) .. label end
+  return q .. "\0\0\1\0\1"
+end
+
+local function scrape_dns_probes()
+  local results, pending = {}, {}
+  for i, p in ipairs(DNS_PROBES) do
+    results[i] = 0
+    local udp = socket.udp()
+    udp:settimeout(0)
+    local id = math.random(0, 65535)
+    if udp:setpeername("127.0.0.1", p.port) and udp:send(dns_query(id, p.qname)) then
+      pending[udp] = { index = i, id = id }
+    else
+      udp:close()
+    end
+  end
+
+  local deadline = socket.gettime() + 3
+  while next(pending) do
+    local left = deadline - socket.gettime()
+    if left <= 0 then break end
+    local socks = {}
+    for s in pairs(pending) do socks[#socks + 1] = s end
+    local readable = socket.select(socks, nil, left)
+    for _, s in ipairs(readable) do
+      local p, reply = pending[s], s:receive()
+      if reply and #reply >= 4 and reply:byte(1) * 256 + reply:byte(2) == p.id then
+        results[p.index] = (reply:byte(4) % 16 == DNS_PROBES[p.index].rcode) and 1 or 0
+      end
+      pending[s] = nil
+      s:close()
+    end
+  end
+  for s in pairs(pending) do s:close() end
+
+  local up = metric("openwrt_dns_upstream_up", "gauge")
+  for i, p in ipairs(DNS_PROBES) do
+    if p.dnssec then
+      metric("openwrt_unbound_dnssec_validating", "gauge", nil, results[i])
+    else
+      up({ upstream = p.upstream, server = "127.0.0.1#" .. p.port }, results[i])
+    end
+  end
+end
+
 local function scrape_services(conn)
   local services = conn:call("service", "list", {})
   if type(services) ~= "table" then error("ubus call service list failed") end
@@ -94,6 +152,7 @@ end
 
 local function scrape()
   scrape_unbound()
+  scrape_dns_probes()
   local conn = ubus.connect()
   if not conn then error("ubus connect failed") end
   local ok, err = pcall(function()

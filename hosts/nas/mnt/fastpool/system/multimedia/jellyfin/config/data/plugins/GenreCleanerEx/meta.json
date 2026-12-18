@@ -5,8 +5,8 @@
   "overview": "Rename, merge and remove genres per media type.",
   "owner": "supmagc",
   "category": "Metadata",
-  "version": "2.0.0.0",
+  "version": "2.1.1.0",
   "targetAbi": "12.0.0.0",
-  "timestamp": "2026-10-19T00:00:00Z",
-  "changelog": "Port to Jellyfin."
+  "timestamp": "2026-12-18T00:00:00Z",
+  "changelog": "Genres are now also cleaned when a library scan re-imports them from a changed NFO file."
 }

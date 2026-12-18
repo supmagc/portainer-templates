@@ -1,6 +1,59 @@
 pageInfo:
   title: Infra
 sections:
+  - name: NAS host
+    displayData:
+      cols: 3
+    widgets:
+      - type: gl-cpu-speedometer
+        useProxy: true
+        options:
+          hostname: http://192.168.1.110:61208
+          apiVersion: 5   # VERIFY: Dashy's gl-* widgets were written against API 3/4
+      - type: gl-mem-speedometer
+        useProxy: true
+        options:
+          hostname: http://192.168.1.110:61208
+          apiVersion: 5
+      - type: gl-gpu
+        useProxy: true
+        options:
+          hostname: http://192.168.1.110:61208
+          apiVersion: 5
+      - type: gl-cpu-history
+        useProxy: true
+        options:
+          hostname: http://192.168.1.110:61208
+          apiVersion: 5
+          limit: 300
+      - type: gl-mem-history
+        useProxy: true
+        options:
+          hostname: http://192.168.1.110:61208
+          apiVersion: 5
+          limit: 300
+      - type: gl-load-history
+        useProxy: true
+        options:
+          hostname: http://192.168.1.110:61208
+          apiVersion: 5
+          limit: 300
+      - type: gl-network-traffic
+        useProxy: true
+        options:
+          hostname: http://192.168.1.110:61208
+          apiVersion: 5
+          limit: 300
+      - type: gl-cpu-temp
+        useProxy: true
+        options:
+          hostname: http://192.168.1.110:61208
+          apiVersion: 5
+      - type: gl-alerts
+        useProxy: true
+        options:
+          hostname: http://192.168.1.110:61208
+          apiVersion: 5
   - name: Health
     widgets:
       - type: customapi

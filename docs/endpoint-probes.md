@@ -45,7 +45,12 @@ There is one blackbox job per module:
 |---|---|---|---|---|
 | `blackbox-dns-resolve` | `dns_resolve` | `example.com A` | `NOERROR` | `192.168.1.1` (lan), `192.168.0.1` (admin), every 30 s |
 | `blackbox-dns-adblock` | `dns_adblock` | `doubleclick.net A` | `NXDOMAIN` (adblock's answer) | `192.168.1.1`, every 60 s |
-| `blackbox-dns-dnssec` | `dns_dnssec` | `dnssec-failed.org A` | `SERVFAIL` (validation rejects it) | `192.168.1.1`, every 60 s |
+
+**There's no DNSSEC probe through dnsmasq.** With `strict-order` and public fallbacks,
+dnsmasq sends no answer at all when the last server also answers SERVFAIL. So a
+`dnssec-failed.org` probe would time out on every run. The router collector checks
+DNSSEC on unbound directly instead (`openwrt_unbound_dnssec_validating`,
+`DnssecNotValidating`). The `dns_dnssec` module and its job were removed on 2026-12-13.
 
 **These jobs have their own alert.** `ProbeFailing` excludes `blackbox-dns-.*`, because
 its "unreachable" wording is wrong for "adblock stopped blocking". `DnsCheckFailing`

@@ -40,7 +40,8 @@ say so explicitly when telling the user a change needs one.
   `{{...}}` survives substitution rather than ship a literal placeholder to a host — so a
   file can be redeployed freely without ever stomping the real value already on the host.
   Token names must be UPPER_SNAKE (matched case-sensitively); lowercase/camelCase
-  `{{label}}` (Grafana legends, Go templates) is left alone.
+  `{{label}}` (Grafana legends, Go templates) is left alone, and so are Homepage's own
+  `{{HOMEPAGE_VAR_*}}` / `{{HOMEPAGE_FILE_*}}` (filled from the container's env at runtime).
 - **Never persist a secret the user pastes into chat**, into a file, memory, or anywhere
   else — flag it immediately instead (e.g. "that TrueNAS output includes a live B2 key —
   I won't write it anywhere"). This has come up for real: a pasted `midclt cloudsync.query`

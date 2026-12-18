@@ -18,7 +18,8 @@ area — it'll save you from re-discovering things the hard way.
 - **[openhabian-monitoring.md](openhabian-monitoring.md)** — the Pi's host metrics and
   Promtail→Loki log shipping.
 - **[network.md](network.md)** — the OpenWrt router's zone/firewall topology, the
-  dnsmasq → recursive-unbound DNS setup and its procd/DNS monitoring collector, the SNMP
+  dnsmasq → recursive-unbound DNS setup and its procd/DNS monitoring collector (failure
+  drills: [dns-drills.md](dns-drills.md)), the SNMP
   bring-up chain, and the openHABian Caddy reverse proxy plus its step-ca / acme.sh cert.
 - **[backups.md](backups.md)** — the openHABian Amanda dual-storage backup (local SSD +
   NFS→NAS→Backblaze), its phased bring-up, and the SD-card mirroring guard rails.

@@ -14,6 +14,22 @@ sections:
               url: https://radarr.media.bellecerise.local/feed/v3/calendar/Radarr.ics?apikey=DASHY_RADARR_API_KEY&pastDays=0&futureDays=14
             - name: Music
               url: https://lidarr.media.bellecerise.local/feed/v1/calendar/Lidarr.ics?apikey=DASHY_LIDARR_API_KEY&pastDays=0&futureDays=14
+  - name: Last 24 hours
+    displayData:
+      cols: 3
+    widgets:
+      - type: iframe
+        options:
+          url: https://grafana.monitoring.bellecerise.local/d-solo/multimedia-overview/multimedia-overview?orgId=1&panelId=122&theme=dark&from=now-24h&to=now&refresh=1m
+          frameHeight: 260
+      - type: iframe
+        options:
+          url: https://grafana.monitoring.bellecerise.local/d-solo/multimedia-overview/multimedia-overview?orgId=1&panelId=50&theme=dark&from=now-24h&to=now&refresh=1m
+          frameHeight: 260
+      - type: iframe
+        options:
+          url: https://grafana.monitoring.bellecerise.local/d-solo/multimedia-overview/multimedia-overview?orgId=1&panelId=19&theme=dark&from=now-24h&to=now&refresh=5m
+          frameHeight: 260
   - name: Library status
     widgets:
       - type: customapi

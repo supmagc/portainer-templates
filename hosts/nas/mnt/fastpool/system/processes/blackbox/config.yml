@@ -49,11 +49,3 @@ modules:
       valid_rcodes: [NXDOMAIN]
       preferred_ip_protocol: ip4
       ip_protocol_fallback: false
-  dns_dnssec:
-    prober: dns
-    dns:
-      query_name: dnssec-failed.org
-      query_type: A
-      valid_rcodes: [SERVFAIL]
-      preferred_ip_protocol: ip4
-      ip_protocol_fallback: false

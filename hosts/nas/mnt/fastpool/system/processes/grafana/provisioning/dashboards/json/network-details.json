@@ -2,7 +2,7 @@
   "title": "Network Details",
   "uid": "network-details",
   "schemaVersion": 39,
-  "version": 10,
+  "version": 12,
   "editable": true,
   "tags": ["infra", "network", "snmp"],
   "timezone": "",
@@ -153,7 +153,7 @@
     {
       "id": 31,
       "title": "DNS Checks",
-      "description": "Blackbox DNS probes from the NAS against the router (resolve = example.com answers, adblock = doubleclick.net is NXDOMAIN, dnssec = dnssec-failed.org is SERVFAIL) plus unbound's control socket. Alerts: DnsCheckFailing, UnboundNotResponding.",
+      "description": "Blackbox DNS probes from the NAS through dnsmasq (resolve = example.com answers, adblock = doubleclick.net is NXDOMAIN); from the router's collector: unbound's control socket, a test query to each upstream in dnsmasq's strict-order list (unbound, then the https-dns-proxy fallbacks), and whether unbound rejects dnssec-failed.org. Alerts: DnsCheckFailing, UnboundNotResponding, DnssecNotValidating, DnsFallbackDown.",
       "type": "stat",
       "gridPos": { "x": 8, "y": 29, "w": 8, "h": 8 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
@@ -168,13 +168,15 @@
       "options": { "reduceOptions": { "values": false, "calcs": ["lastNotNull"] }, "colorMode": "background", "graphMode": "none", "justifyMode": "auto", "textMode": "value_and_name" },
       "targets": [
         { "expr": "probe_success{job=~\"blackbox-dns-.*\"}", "instant": true, "legendFormat": "{{job}} ({{vlan}})", "refId": "A" },
-        { "expr": "openwrt_unbound_up", "instant": true, "legendFormat": "unbound control socket", "refId": "B" }
+        { "expr": "openwrt_unbound_up", "instant": true, "legendFormat": "unbound control socket", "refId": "B" },
+        { "expr": "openwrt_dns_upstream_up", "instant": true, "legendFormat": "upstream {{upstream}}", "refId": "C" },
+        { "expr": "openwrt_unbound_dnssec_validating", "instant": true, "legendFormat": "unbound DNSSEC validation", "refId": "D" }
       ]
     },
     {
       "id": 32,
       "title": "DNS Queries/sec",
-      "description": "dnsmasq answers locally (cache, local names, adblock) or forwards; forwarded queries should match what unbound receives once dnsmasq points only at unbound.",
+      "description": "dnsmasq answers locally (cache, local names, adblock) or forwards to unbound, moving on to the DoH fallbacks only when unbound fails or answers SERVFAIL. 'dnsmasq forwarded' clearly above 'unbound received' means the fallbacks are being used.",
       "type": "timeseries",
       "gridPos": { "x": 16, "y": 29, "w": 8, "h": 8 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
@@ -215,13 +217,15 @@
     },
     {
       "id": 35,
-      "title": "Unbound Cache Hit Ratio",
+      "title": "DNS Cache Hit Ratio",
+      "description": "Two layers: the share of all lookups dnsmasq answers itself (its cache, local names, adblock), and the share of what reaches unbound that unbound answers from its own cache. The rest needs a full recursive lookup.",
       "type": "timeseries",
       "gridPos": { "x": 16, "y": 37, "w": 8, "h": 8 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1, "custom": { "fillOpacity": 10, "lineWidth": 1 } }, "overrides": [] },
       "targets": [
-        { "expr": "rate(openwrt_unbound_cache_hits_total[$__rate_interval]) / rate(openwrt_unbound_queries_total[$__rate_interval])", "legendFormat": "cache hits", "refId": "A" }
+        { "expr": "rate(openwrt_dnsmasq_local_answered_total[$__rate_interval]) / (rate(openwrt_dnsmasq_local_answered_total[$__rate_interval]) + rate(openwrt_dnsmasq_queries_forwarded_total[$__rate_interval]))", "legendFormat": "dnsmasq answered itself", "refId": "B" },
+        { "expr": "rate(openwrt_unbound_cache_hits_total[$__rate_interval]) / rate(openwrt_unbound_queries_total[$__rate_interval])", "legendFormat": "unbound cache hits", "refId": "A" }
       ]
     },
     {

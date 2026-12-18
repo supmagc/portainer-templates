@@ -1,5 +1,10 @@
 apiVersion: 1
 
+# adjust: a rule removed from groups stays in Grafana until its uid is listed here (safe to leave after it's gone)
+deleteRules:
+  - orgId: 1
+    uid: dns-on-fallback
+
 groups:
   - orgId: 1
     name: home-alerts-default
@@ -1273,7 +1278,7 @@ groups:
           severity: critical
         annotations:
           summary: "{{ $labels.job }} failing via {{ $labels.instance }}"
-          description: "DNS check {{ $labels.job }} against {{ $labels.instance }} ({{ $labels.vlan }}) has been failing for 3+ minutes. resolve = household lookups fail; adblock = doubleclick.net no longer returns NXDOMAIN (adblock not blocking); dnssec = dnssec-failed.org no longer returns SERVFAIL (DNSSEC validation off). See docs/network.md."
+          description: "DNS check {{ $labels.job }} against {{ $labels.instance }} ({{ $labels.vlan }}) has been failing for 3+ minutes. resolve = household lookups fail; adblock = doubleclick.net no longer returns NXDOMAIN (adblock not blocking). See docs/network.md."
 
       - uid: openwrt-service-down
         title: OpenWrtServiceDown
@@ -1337,7 +1342,7 @@ groups:
             datasourceUid: prometheus
             model:
               datasource: {type: prometheus, uid: prometheus}
-              expr: openwrt_unbound_up
+              expr: openwrt_unbound_up or openwrt_dns_upstream_up{upstream="unbound"}
               instant: true
               refId: A
           - refId: B
@@ -1367,4 +1372,92 @@ groups:
           severity: critical
         annotations:
           summary: "Unbound on the router is not responding"
-          description: "unbound has not answered its control socket (127.0.0.1:8953) for 2+ minutes. dnsmasq forwards only to unbound, so uncached names fail for the household. Check logread -e unbound, then /etc/init.d/unbound restart (see docs/network.md)."
+          description: "unbound has failed its control-socket check (openwrt_unbound_up) or its example.com test query on 127.0.0.1:1053 (openwrt_dns_upstream_up) for 2+ minutes. dnsmasq (strict-order) now sends every lookup it can't answer itself to unbound first and only moves on to the DoH fallbacks when the device retries, so uncached lookups take seconds. Check logread -e unbound, then /etc/init.d/unbound restart (see docs/network.md)."
+
+      - uid: dnssec-not-validating
+        title: DnssecNotValidating
+        condition: C
+        for: 10m
+        noDataState: NoData
+        execErrState: Error
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: prometheus
+            model:
+              datasource: {type: prometheus, uid: prometheus}
+              expr: clamp_max(openwrt_unbound_dnssec_validating + (1 - openwrt_unbound_up), 1)
+              instant: true
+              refId: A
+          - refId: B
+            relativeTimeRange: {from: 0, to: 0}
+            datasourceUid: "__expr__"
+            model:
+              datasource: {type: "__expr__", uid: "__expr__"}
+              type: reduce
+              expression: A
+              reducer: last
+              refId: B
+          - refId: C
+            relativeTimeRange: {from: 0, to: 0}
+            datasourceUid: "__expr__"
+            model:
+              datasource: {type: "__expr__", uid: "__expr__"}
+              type: threshold
+              expression: B
+              refId: C
+              conditions:
+                - evaluator: {type: lt, params: [1]}
+                  operator: {type: and}
+                  query: {params: [C]}
+                  reducer: {type: last}
+                  type: query
+        labels:
+          severity: warning
+        annotations:
+          summary: "Unbound is not rejecting DNSSEC-broken names"
+          description: "unbound on 127.0.0.1:1053 has not answered dnssec-failed.org with SERVFAIL for 10+ minutes, so DNSSEC validation is off or broken (held back while unbound's control socket is down - that's UnboundNotResponding). Check option validator in /etc/config/unbound, the trust anchor (unbound-anchor) and the clock (validator_ntp)."
+
+      - uid: dns-fallback-down
+        title: DnsFallbackDown
+        condition: C
+        for: 15m
+        noDataState: NoData
+        execErrState: Error
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: prometheus
+            model:
+              datasource: {type: prometheus, uid: prometheus}
+              expr: openwrt_dns_upstream_up{upstream!="unbound"}
+              instant: true
+              refId: A
+          - refId: B
+            relativeTimeRange: {from: 0, to: 0}
+            datasourceUid: "__expr__"
+            model:
+              datasource: {type: "__expr__", uid: "__expr__"}
+              type: reduce
+              expression: A
+              reducer: last
+              refId: B
+          - refId: C
+            relativeTimeRange: {from: 0, to: 0}
+            datasourceUid: "__expr__"
+            model:
+              datasource: {type: "__expr__", uid: "__expr__"}
+              type: threshold
+              expression: B
+              refId: C
+              conditions:
+                - evaluator: {type: lt, params: [1]}
+                  operator: {type: and}
+                  query: {params: [C]}
+                  reducer: {type: last}
+                  type: query
+        labels:
+          severity: warning
+        annotations:
+          summary: "DNS fallback {{ $labels.upstream }} not answering"
+          description: "The https-dns-proxy instance for {{ $labels.upstream }} ({{ $labels.server }}) has not answered a test query from the router for 15+ minutes, so it won't be there if unbound fails. Check logread -e https-dns-proxy; the provider may have changed its URL or withdrawn from Belgium (see docs/network.md)."

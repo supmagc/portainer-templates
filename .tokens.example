@@ -18,3 +18,6 @@ PUSHOVER_USER_KEY=
 SEARXNG_SECRET_KEY=
 
 SEARXNG_CONTACT_URL=
+
+# SHA-256 hex of the Dashy admin password: printf %s 'password' | sha256sum
+DASHY_ADMIN_HASH=

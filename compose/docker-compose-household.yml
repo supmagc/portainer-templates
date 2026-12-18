@@ -141,6 +141,67 @@ services:
       - BASE_URL=https://homarr.${NETWORK_DOMAIN}
       - SECRET_ENCRYPTION_KEY_FILE=/run/secrets/homarr-encryption-key
 
+  homepage:
+    image: ghcr.io/gethomepage/homepage:latest
+    container_name: homepage
+    networks:
+      - default
+      - multimedia_default
+      - downloads_default
+      - monitoring_default
+    pull_policy: missing
+    restart: unless-stopped
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
+      - "traefik.enable=true"
+      - "traefik.http.middlewares.homepage-https-redirect.redirectscheme.scheme=https"
+      - "traefik.http.routers.homepage.rule=Host(`homepage.${NETWORK_DOMAIN}`)"
+      - "traefik.http.routers.homepage.entrypoints=web"
+      - "traefik.http.routers.homepage.middlewares=homepage-https-redirect"
+      - "traefik.http.routers.homepage-secure.rule=Host(`homepage.${NETWORK_DOMAIN}`)"
+      - "traefik.http.routers.homepage-secure.entrypoints=web-secure"
+      - "traefik.http.routers.homepage-secure.tls=true"
+      - "traefik.http.routers.homepage-secure.tls.certresolver=stepca"
+      - "traefik.http.services.homepage.loadbalancer.server.port=3000"
+    ports:
+      - ${NETWORK_INTERFACE}:3000:3000/tcp
+    volumes:
+      - /mnt/fastpool/system/household/homepage:/app/config
+      - /mnt/fastpool/system/cert/root_ca.crt:/certs/root_ca.crt:ro
+    environment:
+      - TZ=${APP_TIMEZONE}
+      - PUID=${APP_USER}
+      - PGID=${APP_GROUP}
+      - HOMEPAGE_ALLOWED_HOSTS=homepage.${NETWORK_DOMAIN},${NETWORK_INTERFACE}:3000
+      - NODE_EXTRA_CA_CERTS=/certs/root_ca.crt
+      - HOMEPAGE_VAR_SONARR_API_KEY=${SONARR_API_KEY}
+      - HOMEPAGE_VAR_RADARR_API_KEY=${RADARR_API_KEY}
+      - HOMEPAGE_VAR_LIDARR_API_KEY=${LIDARR_API_KEY}
+      - HOMEPAGE_VAR_SABNZBD_API_KEY=${SABNZBD_API_KEY}
+      - HOMEPAGE_VAR_JELLYFIN_API_KEY=${JELLYFIN_API_KEY}
+      - HOMEPAGE_VAR_SEERR_API_KEY=${SEERR_API_KEY}
+      - HOMEPAGE_VAR_QBITTORRENT_USER=${QBITTORRENT_USER}
+      - HOMEPAGE_VAR_QBITTORRENT_PASSWORD=${QBITTORRENT_PASSWORD}
+      - HOMEPAGE_VAR_TRUENAS_API_KEY=${TRUENAS_API_KEY}
+
+  glances:
+    image: nicolargo/glances:latest-full
+    container_name: glances
+    network_mode: host
+    pid: host
+    runtime: nvidia
+    pull_policy: missing
+    restart: unless-stopped
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
+    volumes:
+      - /etc/os-release:/etc/os-release:ro
+    environment:
+      - TZ=${APP_TIMEZONE}
+      - GLANCES_OPT=-w --disable-webui --bind ${NETWORK_INTERFACE}   # unauthenticated API on the LAN: process list etc. readable by anyone who can reach it
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=utility
+
   dashy:
     image: lissy93/dashy:latest
     container_name: dashy

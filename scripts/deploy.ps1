@@ -54,7 +54,8 @@ $TokensFile = Join-Path $ScriptDir '..\.tokens'
 # --- secret templating: {{TOKEN_NAME}} in a hosts\ file is filled in from .tokens
 # (git-ignored, KEY=value per line) before scp'ing. See .token.example for the format.
 # Names must be UPPER_SNAKE (case-sensitive) so Grafana/Go-template {{label}} passes through.
-$TokenPattern = '\{\{([A-Z][A-Z0-9_]*)\}\}'
+# {{HOMEPAGE_VAR_*}} / {{HOMEPAGE_FILE_*}} also pass through: Homepage fills those from its own env.
+$TokenPattern = '\{\{(?!HOMEPAGE_(?:VAR|FILE)_)([A-Z][A-Z0-9_]*)\}\}'
 $tokens = @{}
 if (Test-Path $TokensFile) {
     foreach ($line in Get-Content $TokensFile) {

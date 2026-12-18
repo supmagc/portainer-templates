@@ -40,7 +40,7 @@ consumer. Values come from Portainer's per-stack environment UI, not a committed
 | `compose/docker-compose-nextcloud.yml` | `nextcloud` | Nextcloud (+ cron/web/onlyoffice/rebuilder sidecars) and its dedicated MariaDB |
 | `compose/docker-compose-utilities.yml` | `utilities` | MariaDB, PostgreSQL, Redis, RabbitMQ, Watchtower, phpMyAdmin, Dagu, chromedp, dupeguru, tdarr, Ollama (embeddings), mem0-mcp, SearXNG (web search) (see [docs/household-ai.md](docs/household-ai.md)) |
 | `compose/docker-compose-syncthing.yml` | `syncthing` | Syncthing |
-| `compose/docker-compose-household.yml` | `household` | Mealie (recipes), Vikunja (tasks), both on the shared `utilities` Postgres; Homarr and Dashy dashboards; OpenWebUI (chat, see [docs/household-ai.md](docs/household-ai.md)). Data lives under `/mnt/fastpool/system/household/` as `nas_household` (970) |
+| `compose/docker-compose-household.yml` | `household` | Mealie (recipes), Vikunja (tasks), both on the shared `utilities` Postgres; Homarr, Homepage and Dashy dashboards; OpenWebUI (chat, see [docs/household-ai.md](docs/household-ai.md)). Data lives under `/mnt/fastpool/system/household/` as `nas_household` (970) |
 
 ### NAS users and groups
 
@@ -86,7 +86,11 @@ Currently tracked:
   (`web-secure`, `tls.certResolver: dynu`) plus a `<name>-public-redirect` router (`web` →
   https), since this Traefik instance has no Docker provider/labels wired up. Also
   Dashy's `household/dashy/conf.yml` plus its sub-pages `media.yml` / `infra.yml`
-  (`preventWriteToDisk` is on, so edit them here, not in the UI). Its number tiles are
+  An `admin` login (password hash from the `DASHY_ADMIN_HASH` token) can edit and save
+  config in the browser. Everyone else gets read-only guest access. The next deploy
+  overwrites browser edits, so copy the NAS files back here first. The login is only
+  checked in the browser, so anyone on the LAN who calls Dashy's save API directly can
+  still overwrite the config. Its number tiles are
   `customapi` widgets querying Prometheus's HTTP API through Dashy's proxy, so they need
   no app API keys. The query in each URL must be percent-encoded (a raw `+` becomes a space).
   Widgets that do need a key (*arr calendar feeds, SABnzbd, weather) reference a `DASHY_*`
@@ -94,6 +98,17 @@ Currently tracked:
   stack's Portainer env needs `SONARR_API_KEY`, `RADARR_API_KEY`, `LIDARR_API_KEY`,
   `SABNZBD_API_KEY` and `OPENWEATHER_API_KEY`. Anyone who can reach Dashy can use that proxy
   with those keys, so keep Dashy internal-only.
+  Also Homepage's `household/homepage/` config (`settings.yaml`, `services.yaml`,
+  `widgets.yaml`, `bookmarks.yaml`). It covers the same ground as Dashy, on
+  Home / Media / Infra tabs. Its number tiles are `prometheusmetric` widgets querying
+  `http://prometheus:9090` directly (plain PromQL, no encoding, at most 4 metrics per
+  widget). The Sonarr/Radarr/Lidarr and SABnzbd widgets read `{{HOMEPAGE_VAR_*}}` from the container's env,
+  which `deploy.ps1` leaves alone, so they reuse the same household Portainer env keys as
+  Dashy, plus `JELLYFIN_API_KEY`, `SEERR_API_KEY`, `QBITTORRENT_USER`,
+  `QBITTORRENT_PASSWORD` and `TRUENAS_API_KEY`. Host charts in both dashboards come from the
+  household stack's `glances` container (host networking, API only on
+  `${NETWORK_INTERFACE}:61208`, no auth). Homepage doesn't watch these files: after a deploy, hit the refresh icon in the
+  bottom-right of the page.
 - **`openwrt`** — the router (`192.168.0.1` / `192.168.1.1`). Its only tracked file is
   the custom Prometheus Lua collector `usr/lib/lua/prometheus-collectors/openwrt_services.lua`
   (procd service state, dnsmasq and unbound counters — see

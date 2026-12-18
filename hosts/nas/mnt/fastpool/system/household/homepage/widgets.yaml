@@ -1,0 +1,23 @@
+- datetime:
+    locale: nl-BE
+    text_size: xl
+    format:
+      dateStyle: long
+      timeStyle: short
+      hourCycle: h23
+
+- glances:
+    url: http://192.168.1.110:61208
+    version: 5
+    label: NAS
+    cpu: true
+    mem: true
+    uptime: true
+
+- openmeteo:
+    label: Sint-Niklaas
+    latitude: 51.17
+    longitude: 4.14
+    timezone: Europe/Brussels
+    units: metric
+    cache: 15

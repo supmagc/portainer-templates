@@ -106,7 +106,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 2G
+          memory: 2560M
         reservations:
           memory: 1G
           devices:
@@ -235,6 +235,9 @@ services:
     volumes:
       - /mnt/fastpool/system/multimedia/tunarr:/config/tunarr
       - /mnt/rightpool/backup/automated/tunarr:/config/tunarr/backups
+      # same paths as in jellyfin, so Tunarr reads files from disk instead of over HTTP
+      - /mnt/rightpool/multimedia/movies:/mnt/movies:ro
+      - /mnt/rightpool/multimedia/series:/mnt/series:ro
     environment:
       - TZ=${APP_TIMEZONE}
       # the bundled binary extracts its sqlite addon to $HOME/.cache; the non-root user can't write /root

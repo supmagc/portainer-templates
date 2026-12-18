@@ -1,0 +1,68 @@
+title: Household
+theme: dark
+color: slate
+headerStyle: clean
+statusStyle: dot
+target: _blank
+language: nl
+
+layout:
+  At a glance:
+    tab: Home
+    style: row
+    columns: 4
+  Household:
+    tab: Home
+    style: row
+    columns: 4
+  Watch & listen:
+    tab: Home
+    style: row
+    columns: 4
+  Other dashboards:
+    tab: Home
+    style: row
+    columns: 4
+    initiallyCollapsed: true
+  Coming up:
+    tab: Media
+  Last 24 hours:
+    tab: Media
+    style: row
+    columns: 3
+  Library status:
+    tab: Media
+    style: row
+    columns: 3
+  Library management:
+    tab: Media
+    style: row
+    columns: 4
+  Downloads:
+    tab: Media
+    style: row
+    columns: 4
+  NAS host:
+    tab: Infra
+    style: row
+    columns: 3
+  Health:
+    tab: Infra
+    style: row
+    columns: 3
+  Grafana panels:
+    tab: Infra
+    style: row
+    columns: 2
+  Monitoring:
+    tab: Infra
+    style: row
+    columns: 4
+  Utilities:
+    tab: Infra
+    style: row
+    columns: 4
+  Network & hosts:
+    tab: Infra
+    style: row
+    columns: 4

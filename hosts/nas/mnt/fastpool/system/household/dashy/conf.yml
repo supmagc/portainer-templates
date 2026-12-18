@@ -6,13 +6,20 @@ pages:
   - name: Infra
     path: infra.yml
 appConfig:
+  theme: adventure
   defaultOpeningMethod: workspace
   enableMultiTasking: true
   statusCheck: true
   statusCheckInterval: 60
   iconSize: medium
   layout: auto
-  preventWriteToDisk: true   # this file is deployed from the repo; UI edits would be overwritten
+  disableConfigurationForNonAdmin: true
+  auth:
+    enableGuestAccess: true
+    users:
+      - user: admin
+        hash: '{{DASHY_ADMIN_HASH}}'
+        type: admin
 sections:
   - name: At a glance
     widgets:
@@ -104,3 +111,6 @@ sections:
       - title: Homarr
         icon: hl-homarr
         url: https://homarr.household.bellecerise.local
+      - title: Homepage
+        icon: hl-homepage
+        url: https://homepage.household.bellecerise.local
