@@ -88,7 +88,7 @@ services:
       - /mnt/fastpool/system/household/vikunja/files:/app/vikunja/files
     environment:
       - VIKUNJA_SERVICE_TIMEZONE=${APP_TIMEZONE}
-      - VIKUNJA_SERVICE_PUBLICURL=https://vikunja.${NETWORK_DOMAIN}/
+      - VIKUNJA_SERVICE_PUBLICURL=https://vikunja.bellecerise.be/
       - VIKUNJA_SERVICE_ENABLEREGISTRATION=false   # set true for first-user signup, then back to false
       - VIKUNJA_SERVICE_SECRET_FILE=/run/secrets/vikunja-secret
       - VIKUNJA_METRICS_ENABLED=true   # unauthenticated /api/v1/metrics - blocked publicly in traefik-edge/dynamic/vikunja.yml
