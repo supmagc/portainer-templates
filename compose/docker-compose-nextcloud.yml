@@ -68,6 +68,8 @@ services:
       - "/mnt/fastpool/system/nextcloud/app/html:/var/www/html:z"
       - "/mnt/fastpool/system/nextcloud/app/redis-session.ini:/usr/local/etc/php/conf.d/redis-session.ini:z"
       - "/mnt/fastpool/system/nextcloud/app/apcu.ini:/usr/local/etc/php/conf.d/zz-apcu.ini:z,ro"
+      # Deploy hosts/nas/.../fpm-pool.conf first or Docker creates a directory in its place.
+      - "/mnt/fastpool/system/nextcloud/app/fpm-pool.conf:/usr/local/etc/php-fpm.d/zz-pool.conf:z,ro"
     environment:
       - "MYSQL_DATABASE_FILE=/run/secrets/nextcloud-mariadb-database"
       - "MYSQL_HOST_FILE=/run/secrets/nextcloud-mariadb-host"
